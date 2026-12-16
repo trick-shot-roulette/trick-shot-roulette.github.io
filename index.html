@@ -1027,7 +1027,7 @@ function startGame(solo) {
   const go = () => { G = E.newGame(JSON.parse(JSON.stringify(drinks)).map(d => ({ ...d, name: d.name.trim() })), fogMode, solo); U = freshUI(); FX.clink(); render(true); };
   if (store.get(K_GAME)) ask('開新遊戲？', '會覆蓋上一場還沒結束的遊戲。', '開新遊戲', go); else go();
 }
-function resumeGame() { const s = store.get(K_GAME); if (s && s.v === 1) { G = s; if (G.finalCup === true) G.finalCup = FINAL_CUP_ROUNDS; G.hellfire = G.hellfire || 0; G.lastTricks = G.lastTricks || []; U = freshUI(); render(true); } }
+function resumeGame() { const s = store.get(K_GAME); if (s && s.v === 1) { G = s; if (G.finalCup === true) G.finalCup = FINAL_CUP_ROUNDS; G.hellfire = G.hellfire || 0; G.lastTricks = G.lastTricks || []; G.solo = !!G.solo; U = freshUI(); render(true); } }
 function confirmResetGame() { if (fog) return; if (!G) return resetDefaultDrinks(); ask('結束這場遊戲？', '目前的進度會清除，回到酒單設定。', '結束遊戲', quitGame); }
 function quitGame() { store.del(K_GAME); G = null; U = freshUI(); render(true); }
 
@@ -1042,7 +1042,7 @@ function adjustIntox(who, n) {
 /* ---------- 畫面更新 ---------- */
 function render(scroll) {
   const on = !!G;
-  document.body.classList.toggle('playing', on); document.body.classList.toggle('solo', on && G.solo);
+  document.body.classList.toggle('playing', on); document.body.classList.toggle('solo', on && !!G.solo);
   if (on && G.solo) soloStep();
   $('phase-setup').classList.toggle('hidden', on); $('game-board').classList.toggle('hidden', !on);
   for (const id of ['hud-round-badge', 'hud-coins-box']) $(id).classList.toggle('hidden', !on);
