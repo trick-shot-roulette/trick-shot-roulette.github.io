@@ -522,6 +522,8 @@ const E = {
   conc(g, id, bless) { return Math.max(-99, Math.min(99, E.drink(g, id).conc * Math.pow(4, bless || 0) * E.mult(g))); },
   cupConc(g, i) { const c = g.R.cups[i]; return E.conc(g, c.d, c.bless); },
   earn(g, n) { const b = g.coins; g.coins = Math.min(COIN_CAP, b + n); return g.coins - b; },
+  /** 額外取得酒詭牌的機率：莊家醉意超過上限一半時提升 */
+  extraChance(g) { return E.ratio(g) > 0.5 ? 0.5 : 1 / 3; },
   ratio(g) { return g.D.cur / g.D.cap; },
   tier(g) {
     const r = E.ratio(g);
@@ -554,6 +556,14 @@ const E = {
           const d = prev.drunk[i];
           if (d.card) { g.hand.push(d.card); R.notes.push(`🃏 喝下「${d.name}」，獲得「${CARDS[d.card].name}」。`); }
         }
+        // 沒人選的酒、莊家喝的酒：各自獨立擲一次，成功各給一張
+        const p = E.extraChance(g), gain = (idxs, label) => {
+          const cs = idxs.map(i => prev.drunk[i]).filter(d => d.card);
+          if (cs.length && E.rnd() < p) { const d = E.pick(cs); g.hand.push(d.card); R.notes.push(`🎁 ${label}「${d.name}」，獲得「${CARDS[d.card].name}」。`); }
+        };
+        const used = prev.playerPicks.concat(prev.dealerPicks);
+        gain(prev.cups.map((_, i) => i).filter(i => !used.includes(i)), '撿到沒人喝的');
+        gain(prev.dealerPicks, '偷學莊家喝的');
         if (prev.bothHands) R.notes.push('🙌 上回合使用了雙手，本回合不會額外獲得「查驗」。');
         else if (E.rnd() < 0.5) { g.hand.push('inspect'); R.notes.push('🍀 額外獲得一張「查驗」。'); }
       }
@@ -791,6 +801,20 @@ const E = {
   },
 
   /* ---------- 結算 ---------- */
+  /** 乾杯後公開所有酒杯，等雙方點選自己喝的酒 */
+  cheers(g) {
+    if (g.phase !== 'draw' || g.R.dealerPicks.length < g.R.dealerN) return false;
+    g.R.cups.forEach(c => { c.shown = true; });
+    g.phase = 'drank';
+    return true;
+  },
+  /** 以雙方實際點選的酒為準，計算結算與下回合的酒詭牌 */
+  confirmDrank(g, p, d) {
+    const R = g.R, all = p.concat(d);
+    if (g.phase !== 'drank' || p.length !== R.playerN || d.length !== R.dealerN || new Set(all).size !== all.length || all.some(i => !R.cups[i])) return false;
+    R.playerPicks = p.slice().sort(); R.dealerPicks = d.slice().sort();
+    return E.toSettle(g);
+  },
   toSettle(g) {
     const R = g.R;
     if (R.dealerPicks.length < R.dealerN) return false;
@@ -838,7 +862,7 @@ const store = {
   del(k) { try { localStorage.removeItem(k); } catch (e) { /* 同上 */ } }
 };
 let G = null, drinks = null, fogMode = 'spec', muted = !!store.get(K_MUTE);
-const freshUI = () => ({ sel: null, target: null, picks: [], discard: [], peek: false, req: { inspect: 1 } });
+const freshUI = () => ({ sel: null, target: null, picks: [], discard: [], peek: false, req: { inspect: 1 }, drankP: [], drankD: [] });
 let U = freshUI();
 
 /* ---------- 音效 ---------- */
@@ -1067,6 +1091,12 @@ const STAGES = {
     return stageHTML('莊家', left ? `抽一杯酒${R.dealerN === 2 ? `（還要 ${left} 杯）` : ''}` : '就是這杯', '畫面上的酒杯分別代表剩餘酒杯的左右位置，順序是隨機的。點一下就確定，酒杯上會浮現它代表哪一邊（以玩家面對酒杯的方向）。',
       cups(R.drawMap.map((i, k) => { const on = R.dealerPicks.includes(i); return `<button class="goblet-card cup ${on ? 'cup-on goblet-revealed' : left ? '' : 'opacity-40'}" style="min-height:150px" onclick="go.draw(${k})" ${on || !left ? 'disabled' : ''} aria-label="抽這杯"><span class="text-5xl">🍷</span>${on ? `<span class="text-4xl font-black neon-text-pink text-white">${E.sideName(G, i)}</span><span class="text-sm text-gray-200">${cupLabel(i)}</span>` : '<span class="text-lg text-gray-400">？</span>'}</button>`; })), done);
   },
+  drank() {
+    const R = G.R, row = (who, key, n, rec, c) => `<div class="mt-4"><div class="font-black mb-3" style="color:${c}">${who}喝的是？${n === 2 ? `（選 2 杯，${U[key].length} / 2）` : ''}</div>${cups(R.cups.map((_, i) => cupHTML(i, { fn: `go.drank('${key}',${i})`, on: U[key].includes(i), tag: rec.includes(i) ? '剛才選的' : '' })))}</div>`;
+    return stageHTML('雙方', '你喝了哪一杯？', '喝完後，玩家和莊家各自點選自己喝的酒。結算和下回合的酒詭牌都以這裡為準。',
+      row('玩家', 'drankP', R.playerN, R.playerPicks, '#b8ff00') + row('莊家', 'drankD', R.dealerN, R.dealerPicks, '#ff5fa3'),
+      btn('main', '確定，進入結算', 'go.drankOk()', U.drankP.length !== R.playerN || U.drankD.length !== R.dealerN));
+  },
   settle() {
     const R = G.R, s = R.settle, sign = n => (n < 0 ? '−' : '+') + Math.abs(n);
     const tags = i => R.playerPicks.includes(i) ? (R.puke ? '玩家 → 莊家' : '玩家') : R.dealerPicks.includes(i) ? '莊家' : '';
@@ -1076,7 +1106,7 @@ const STAGES = {
     if (E.has(G, 'hangover')) why.push('🤕 宿醉：玩家額外 +3'); if (G.hellfire) why.push('🍽️ 空腹：玩家額外 +1'); if (E.has(G, 'reversal')) why.push('🔄 顛倒是非：莊家的醉意值減少');
     if (E.has(G, 'challenger')) why.push(s.capDown ? '🥊 玩家沒有喝得比莊家烈，結算後上限 −10' : '🥊 玩家喝得比莊家烈，上限不變');
     const row = (n, c, cur, up, to) => `<div class="flex items-center justify-between gap-2 rounded-xl bg-black/40 border border-white/10 p-3"><span class="font-black" style="color:${c}">${n}</span><span class="text-sm text-gray-200">本回合 <b class="text-white">${sign(up)}</b></span><span class="text-sm text-gray-200">應調到 <b class="font-mono-tech text-xl text-white">${to}</b> ${cur === to ? '✅' : `<span class="text-[#ffd700]">（現在 ${cur}）</span>`}</span></div>`;
-    return stageHTML('雙方', '乾杯結算', '一起喝下，再用上方的 ▲▼ 把醉意值調到對應數字，也可以直接套用。',
+    return stageHTML('雙方', '乾杯結算', '用上方的 ▲▼ 把醉意值調到對應數字，也可以直接套用。',
       cups(R.cups.map((c, i) => cupHTML(i, { tag: tags(i), dim: !tags(i) }))) + (why.length ? `<ul class="text-sm text-pink-100 space-y-1 mt-3">${why.map(w => `<li>${w}</li>`).join('')}</ul>` : '') +
       `<div class="space-y-2 mt-3">${row('莊家', '#ff5fa3', G.D.cur, s.dUp, s.dTo)}${row('玩家', '#b8ff00', G.P.cur, s.pUp, s.pTo)}</div>`,
       btn('ghost', '自動套用', 'go.apply()', G.P.cur === s.pTo && G.D.cur === s.dTo) + btn('main', '結算，下一回合', 'go.finish()'));
@@ -1196,7 +1226,14 @@ const go = {
   pick(i) { const k = U.picks.indexOf(i); if (k >= 0) U.picks.splice(k, 1); else { if (U.picks.length >= G.R.playerN) U.picks.shift(); U.picks.push(i); } FX.tap(); renderStage(); },
   picked() { if (E.pickPlayer(G, U.picks)) { U.picks = []; FX.card(); render(true); } },
   draw(k) { if (E.draw(G, k)) { FX.card(); render(); } },
-  cheers() { if (E.toSettle(G)) { FX.clink(); render(true); } },
+  cheers() { if (E.cheers(G)) { U.drankP = []; U.drankD = []; FX.clink(); render(true); } },
+  drank(key, i) {
+    const other = key === 'drankP' ? 'drankD' : 'drankP', n = key === 'drankP' ? G.R.playerN : G.R.dealerN, a = U[key], k = a.indexOf(i);
+    if (k >= 0) a.splice(k, 1);
+    else { if (a.length >= n) a.shift(); a.push(i); U[other] = U[other].filter(x => x !== i); }   // 同一杯不能兩個人喝
+    FX.tap(); renderStage();
+  },
+  drankOk() { if (E.confirmDrank(G, U.drankP, U.drankD)) { FX.card(); render(true); } },
   apply() { G.P.cur = G.R.settle.pTo; G.D.cur = G.R.settle.dTo; FX.card(); render(); },
   finish() {
     const s = G.R.settle, done = () => { const before = G.coins; E.finishSettle(G); U = freshUI(); if (G.phase === 'over') FX.trick(); else { FX.coin(); toast(G.coins > before ? `🪙 存活獎勵 +${G.coins - before} 金幣` : '🪙 金幣已達上限 999', '#ffd700'); } render(true); };
@@ -1210,9 +1247,10 @@ const oddsTable = (head, rows) => `<div class="overflow-x-auto"><table class="od
 function openRulesModal() {
   const ds = G ? G.drinks : drinks, h = t => `<h4 class="text-base font-black text-[#ff5fa3] pt-2">${t}</h4>`, ul = a => `<ul class="list-disc pl-5 space-y-1.5">${a.map(x => `<li>${x}</li>`).join('')}</ul>`;
   $('rules-modal-body').innerHTML =
-    h('一回合的流程') + `<ol class="list-decimal pl-5 space-y-1.5">${['玩家獲得上回合喝下的酒對應的酒詭牌（一杯一張），超過 7 張要丟棄', '網站抽出三杯酒瓶候補，玩家確定或更改（首次免費，之後 30、60、120… 金幣），確定後獲得 20 金幣（每回合一次，金幣上限 999）', '依進度觸發酒局把戲，玩家接受或花金幣更換（150、250、350…）', '莊家看著網站倒酒，玩家不能偷看', '玩家使用手牌，張數不限', '玩家拿走一杯，莊家再用網站抽一杯', '乾杯，調整醉意值，存活獲得 30–50 金幣'].map(x => `<li>${x}</li>`).join('')}</ol>` +
+    h('一回合的流程') + `<ol class="list-decimal pl-5 space-y-1.5">${['玩家獲得上回合喝下的酒對應的酒詭牌（一杯一張），並有機會額外獲得沒人喝的酒、莊家喝的酒的酒詭牌，超過 7 張要丟棄', '網站抽出三杯酒瓶候補，玩家確定或更改（首次免費，之後 30、60、120… 金幣），確定後獲得 20 金幣（每回合一次，金幣上限 999）', '依進度觸發酒局把戲，玩家接受或花金幣更換（150、250、350…）', '莊家看著網站倒酒，玩家不能偷看', '玩家使用手牌，張數不限', '玩家拿走一杯，莊家再用網站抽一杯', '乾杯後雙方各自點選喝了哪一杯，調整醉意值，存活獲得 30–50 金幣'].map(x => `<li>${x}</li>`).join('')}</ol>` +
     h('勝敗') + ul(['結算時醉意值超過自己的上限就落敗，雙方都超過則平手', '結算時剛好等於終局醉意值，下一回合進入終局']) +
     h('酒詭牌') + CARD_ORDER.map(c => { const d = ds.find(x => x.card === c); return `<p><b class="text-white">${CARDS[c].icon} ${CARDS[c].name}</b>（${esc(d.name)}，濃度 ${d.conc}，所需醉意 ${CARDS[c].req}）<br>${CARDS[c].desc}</p>`; }).join('') +
+    h('回合開始時獲得的酒詭牌') + ul(['自己喝的酒：每杯必得一張', '沒人喝的酒：33.3% 得一張', '莊家喝的酒：33.3% 得一張', '莊家醉意超過上限 50% 時，後兩項都提升為 50%，兩項各自獨立計算', '查驗：50% 額外得一張（第一回合與使用雙手的下回合除外）', '莊家喝 2 杯或剩下不只一杯時，從中隨機給一張；水和惡魔的呢喃沒有酒詭牌', '使用嘔吐之吻的下回合只會得到一張查驗，以上都不計算']) +
     h('酒局把戲的觸發') + ul(['莊家醉意 ≤ 25%：每 6 回合，10% 機率', '25%–50%：每 4 回合，50% 機率', '50%–75%：每 2 回合，80% 機率', '超過 75%：每 2 回合必定觸發兩種']) +
     h('酒瓶候補的機率') + '<p>一杯一杯抽。每抽一杯，下一杯的機率依「莊家醉意」和「候補已有幾杯濃度 1」而變。</p>' +
     oddsTable(['莊家醉意', '已有濃度 1', '濃度 1', '濃度 5', '濃度 9'], POOL_ODDS.flatMap((b, i) => b.map((o, k) => [BANDS[i], k + ' 杯', ...o.map(x => x + '%')]))) +
