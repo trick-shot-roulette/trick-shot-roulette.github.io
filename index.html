@@ -137,6 +137,11 @@
     body.solo .meter button { display: none; }
     .quip { margin-bottom: 14px; padding: 10px 14px; border-radius: 14px 14px 14px 4px; background: rgba(255,42,133,.12); border: 1px solid rgba(255,42,133,.35); color: #ffd3e6; font-size: 14px; line-height: 1.6; }
     #demon-intox-val + span, #player-intox-val + span { white-space: nowrap; }
+    .odds tbody th { white-space: normal; min-width: 4.5em; }
+    @media (max-width: 639px) { .odds th, .odds td { padding-left: 3px; padding-right: 3px; } .odds thead th { white-space: normal; } }
+    .odds.odds-w { font-size: 12px; }
+    .odds.odds-w th, .odds.odds-w td { padding: 5px 2px; white-space: normal; }
+    .odds.odds-w thead th { white-space: nowrap; }
     .grabbar { margin-bottom: 8px; padding: 7px 12px; border-radius: 12px; text-align: center; font-weight: 900; color: #fff; background: rgba(255,30,66,.28); border: 1px solid #ff1e42; }
     .grabbar b { font-size: 24px; line-height: 1; margin: 0 4px 0 8px; color: #ffd700; }
     #grab-overlay { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.92); display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; }
@@ -562,11 +567,12 @@ const POOL_ODDS = [
   [[30, 50, 20], [15, 65, 20], [5, 75, 20]],
   [[20, 55, 25], [10, 60, 30], [5, 55, 40]]
 ];
-/* 酒局把戲機率 %：依莊家醉意區間 */
+/* 酒局把戲機率 %：莊家醉意占終局醉意值 ≤25%、≤50%、≤75%、>75%、距離終局值 30 以內 */
+const TRICK_NEAR = 30;
 const TRICK_ODDS = {
-  finalCup: [10, 10, 15, 15], double: [25, 5, 0, 0], triple: [15, 15, 10, 10], sober: [0, 0, 5, 0],
-  whisper: [0, 0, 0, 7.5], arrogance: [10, 20, 20, 22.5], heavenHell: [0, 10, 10, 5], challenger: [0, 0, 10, 15],
-  reversal: [10, 15, 10, 15], hangover: [0, 5, 5, 2.5], lock: [10, 10, 5, 2.5], hellTax: [20, 10, 10, 5]
+  finalCup: [10, 10, 15, 20, 30], double: [25, 5, 0, 0, 0], triple: [15, 15, 10, 10, 7], sober: [0, 0, 5, 0, 1],
+  whisper: [0, 0, 0, 7.5, 7.5], arrogance: [10, 20, 20, 20, 17.5], heavenHell: [0, 10, 10, 5, 2.5], challenger: [0, 0, 10, 15, 15],
+  reversal: [10, 15, 10, 12.5, 12], hangover: [0, 5, 5, 2.5, 3], lock: [10, 10, 5, 2.5, 2], hellTax: [20, 10, 10, 5, 2.5]
 };
 /* 這幾種把戲任兩種不可同時出現 */
 const EXCLUSIVE = ['double', 'triple', 'sober', 'whisper', 'heavenHell'];
@@ -825,6 +831,8 @@ const E = {
   },
 
   /* ---------- 酒局把戲 ---------- */
+  /** 把戲機率用的區間：以終局醉意值為準，不受上限暫時增加影響 */
+  trickBand(g) { const { cur, fin } = g.D, r = cur / fin; return fin - cur <= TRICK_NEAR ? 4 : r <= 0.25 ? 0 : r <= 0.5 ? 1 : r <= 0.75 ? 2 : 3; },
   availTricks(g) { return Object.keys(TRICKS).filter(t => !(t === 'finalCup' && g.hellfire)); },
   /** 把戲一個一個抽。抽到三倍狂歡時，另外獨立判定雙倍歡樂是否一起出現（6 倍） */
   drawTricks(g) {
@@ -855,7 +863,7 @@ const E = {
     const base = E.availTricks(g).filter(t => !others.includes(t) && !others.some(o => E.clash(g, o, t)));
     const fresh = base.filter(t => loose || !g.lastTricks.includes(t) || (g.hellfire && HELL_REPEAT.includes(t)));
     const ok = fresh.length ? fresh : base;   // 極少數情況下全被排除，才放寬「不能連續」
-    const band = E.band(g);
+    const band = E.trickBand(g);
     return E.weighted(ok, t => TRICK_ODDS[t][band]);
   },
   changeCost(g) {
@@ -1577,7 +1585,7 @@ const go = {
 
 /* ---------- 規則 ---------- */
 const BANDS = ['≤25%', '≤50%', '≤75%', '>75%'];
-const oddsTable = (head, rows) => `<div class="overflow-x-auto"><table class="odds"><thead><tr>${head.map(x => `<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((x, i) => i ? `<td>${x}</td>` : `<th scope="row">${x}</th>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+const oddsTable = (head, rows) => `<div class="overflow-x-auto"><table class="odds ${head.length > 5 ? 'odds-w' : ''}"><thead><tr>${head.map(x => `<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((x, i) => i ? `<td>${x}</td>` : `<th scope="row">${x}</th>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 function openRulesModal() {
   const ds = G ? G.drinks : drinks, ul = a => `<ul class="list-disc pl-5 space-y-1">${a.map(x => `<li>${x}</li>`).join('')}</ul>`;
   const sec = (t, body, open) => `<details class="sec" ${open ? 'open' : ''}><summary>${t}</summary><div class="pb-3 space-y-2">${body}</div></details>`;
@@ -1596,7 +1604,7 @@ function openRulesModal() {
     sec('拿牌機率', oddsTable(['來源', '莊家醉意 ≤50%', '>50%'], [['自己喝的', '100%', '100%'], ['沒人喝的', '10%', '25%'], ['莊家喝的', '10%', '25%'], ['額外查驗', '50%', '50%'], ['沒拿到額外查驗時，喝到的<br>雙手、查驗、鈴再一張', '—', '20%']]) + ul(['用雙手的下回合沒有額外查驗', '用嘔吐之吻會作廢其餘手牌，下回合只拿一張查驗（35% 兩張）'])) +
     sec('金幣', oddsTable(['莊家醉意', '更改候補', '更換把戲'], [['≤50%', '免費 1 次<br>30、60、120…', '80、160、240…'], ['>50%', '免費 2 次<br>40、80、160…', '50% 免費 1 次<br>150、225、300…'], ['地獄火', '免費 1 次<br>80、160、320…', '210、350、490…']]) + ul(['確定候補 +20，存活 +30–50，上限 999', '地獄火：確定候補 +40，存活 +150，撐過最後一回合 +300'])) +
     sec('候補機率', oddsTable(['莊家醉意', '已有濃度 1', '濃度 1', '濃度 5', '濃度 9'], POOL_ODDS.flatMap((b, i) => b.map((o, k) => [BANDS[i], k + ' 杯', ...o.map(x => x + '%')]))) + ul(['同一款最多 2 杯', '莊家醉意未過半時，至少一杯濃度 1', '醒酒水：每杯 33.3% 是水，1–2 杯', '天天天國地獄國：水、濃度 9 各一杯，第三杯各 50%'])) +
-    sec('把戲機率', ul(['莊家醉意 ≤25%：每 6 回合 10%', '≤50%：每 4 回合 50%', '≤75%：每 2 回合 80%', '>75%：每 2 回合必定兩種']) + oddsTable(['把戲', ...BANDS], Object.keys(TRICKS).map(t => [TRICKS[t].name, ...TRICK_ODDS[t].map(x => x + '%')])) + ul([EXCLUSIVE.map(t => TRICKS[t].name).join('、') + '：不會同時出現', '天天天國地獄國與戰慄的狂妄不會同時出現', '同一把戲不會連續兩回合；地獄火期間雙倍、三倍、狂妄、萬稅例外', '抽到三倍時，1% 同時出現雙倍（6 倍）；地獄火期間 5%，限一次'])) +
+    sec('把戲機率', ul(['莊家醉意 ≤25%：每 6 回合 10%', '≤50%：每 4 回合 50%', '≤75%：每 2 回合 80%', '>75%：每 2 回合必定兩種']) + oddsTable(['把戲', ...BANDS, `差≤${TRICK_NEAR}`], Object.keys(TRICKS).map(t => [TRICKS[t].name, ...TRICK_ODDS[t].map(x => x + '%')])) + ul([`「差≤${TRICK_NEAR}」：莊家醉意離終局值 ${TRICK_NEAR} 以內，優先於 >75%`, EXCLUSIVE.map(t => TRICKS[t].name).join('、') + '：不會同時出現', '天天天國地獄國與戰慄的狂妄不會同時出現', '同一把戲不會連續兩回合；地獄火期間雙倍、三倍、狂妄、萬稅例外', '抽到三倍時，1% 同時出現雙倍（6 倍）；地獄火期間 5%，限一次'])) +
     sec('喝酒安全', ul(['濃度是分數，不是酒精度數，每杯約 10 ml', '隨時可以換成水或無酒精飲料', '喝完不開車。有人叫不醒、呼吸變慢或嘴唇發紫：讓他側躺、不要離開，立刻打 119'])) +
     '<p class="text-xs text-gray-400 pt-3">非官方同好改編，靈感來自 PUKEY GODDESS SHOT TRICK，與原作團隊無關。</p>';
   $('rules-modal').classList.remove('hidden');
