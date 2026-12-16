@@ -486,6 +486,7 @@ const TRICK_ODDS = {
 };
 /* 這幾種把戲任兩種不可同時出現 */
 const EXCLUSIVE = ['double', 'triple', 'sober', 'whisper', 'heavenHell'];
+const DUP_CARDS = ['bothHands', 'inspect', 'chaosBell'];   // 可能加倍獲得的牌
 const HAND_LIMIT = 7;
 const HELL_ROUNDS = 3, HELL_CAP = 50;   // 地獄火號哭時：持續回合數（含進入當回合）與莊家上限加成；g.hellfire 存剩餘回合
 const WATER = -3;   // 喝水的醉意變化
@@ -564,8 +565,12 @@ const E = {
         const used = prev.playerPicks.concat(prev.dealerPicks);
         gain(prev.cups.map((_, i) => i).filter(i => !used.includes(i)), '撿到沒人喝的');
         gain(prev.dealerPicks, '偷學莊家喝的');
+        let gotInspect = false;
         if (prev.bothHands) R.notes.push('🙌 上回合使用了雙手，本回合不會額外獲得「查驗」。');
-        else if (E.rnd() < 0.5) { g.hand.push('inspect'); R.notes.push('🍀 額外獲得一張「查驗」。'); }
+        else if (E.rnd() < 0.5) { gotInspect = true; g.hand.push('inspect'); R.notes.push('🍀 額外獲得一張「查驗」。'); }
+        // 莊家醉意過半、又沒拿到每回合的查驗：自己喝到的低階牌有機會加倍（每回合最多一次）
+        const dup = prev.playerPicks.map(i => prev.drunk[i].card).filter(c => DUP_CARDS.includes(c));
+        if (!gotInspect && dup.length && E.ratio(g) > 0.5 && E.rnd() < 0.2) { const c = E.pick(dup); g.hand.push(c); R.notes.push(`✨ 好酒成雙：再獲得一張「${CARDS[c].name}」。`); }
       }
     }
     // 把戲進度
@@ -1250,7 +1255,7 @@ function openRulesModal() {
     h('一回合的流程') + `<ol class="list-decimal pl-5 space-y-1.5">${['玩家獲得上回合喝下的酒對應的酒詭牌（一杯一張），並有機會額外獲得沒人喝的酒、莊家喝的酒的酒詭牌，超過 7 張要丟棄', '網站抽出三杯酒瓶候補，玩家確定或更改（首次免費，之後 30、60、120… 金幣），確定後獲得 20 金幣（每回合一次，金幣上限 999）', '依進度觸發酒局把戲，玩家接受或花金幣更換（150、250、350…）', '莊家看著網站倒酒，玩家不能偷看', '玩家使用手牌，張數不限', '玩家拿走一杯，莊家再用網站抽一杯', '乾杯後雙方各自點選喝了哪一杯，調整醉意值，存活獲得 30–50 金幣'].map(x => `<li>${x}</li>`).join('')}</ol>` +
     h('勝敗') + ul(['結算時醉意值超過自己的上限就落敗，雙方都超過則平手', '結算時剛好等於終局醉意值，下一回合進入終局']) +
     h('酒詭牌') + CARD_ORDER.map(c => { const d = ds.find(x => x.card === c); return `<p><b class="text-white">${CARDS[c].icon} ${CARDS[c].name}</b>（${esc(d.name)}，濃度 ${d.conc}，所需醉意 ${CARDS[c].req}）<br>${CARDS[c].desc}</p>`; }).join('') +
-    h('回合開始時獲得的酒詭牌') + ul(['自己喝的酒：每杯必得一張', '沒人喝的酒：33.3% 得一張', '莊家喝的酒：33.3% 得一張', '莊家醉意超過上限 50% 時，後兩項都提升為 50%，兩項各自獨立計算', '查驗：50% 額外得一張（第一回合與使用雙手的下回合除外）', '莊家喝 2 杯或剩下不只一杯時，從中隨機給一張；水和惡魔的呢喃沒有酒詭牌', '使用嘔吐之吻的下回合只會得到一張查驗，以上都不計算']) +
+    h('回合開始時獲得的酒詭牌') + ul(['自己喝的酒：每杯必得一張', '沒人喝的酒：33.3% 得一張', '莊家喝的酒：33.3% 得一張', '莊家醉意超過上限 50% 時，後兩項都提升為 50%，兩項各自獨立計算', '查驗：50% 額外得一張（第一回合與使用雙手的下回合除外）', '莊家醉意超過上限 50%，且這回合沒拿到上面那張查驗時：自己喝酒獲得的雙手、查驗或混亂之鈴，有 20% 機率再得一張相同的牌，每回合最多一次', '莊家喝 2 杯或剩下不只一杯時，從中隨機給一張；水和惡魔的呢喃沒有酒詭牌', '使用嘔吐之吻的下回合只會得到一張查驗，以上都不計算']) +
     h('酒局把戲的觸發') + ul(['莊家醉意 ≤ 25%：每 6 回合，10% 機率', '25%–50%：每 4 回合，50% 機率', '50%–75%：每 2 回合，80% 機率', '超過 75%：每 2 回合必定觸發兩種']) +
     h('酒瓶候補的機率') + '<p>一杯一杯抽。每抽一杯，下一杯的機率依「莊家醉意」和「候補已有幾杯濃度 1」而變。</p>' +
     oddsTable(['莊家醉意', '已有濃度 1', '濃度 1', '濃度 5', '濃度 9'], POOL_ODDS.flatMap((b, i) => b.map((o, k) => [BANDS[i], k + ' 杯', ...o.map(x => x + '%')]))) +
