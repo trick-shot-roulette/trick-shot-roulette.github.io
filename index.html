@@ -497,7 +497,7 @@ const DUP_CARDS = ['bothHands', 'inspect', 'chaosBell'];   // 可能加倍獲得
 const HAND_LIMIT = 7;
 const HELL_ROUNDS = 3, HELL_CAP = 50;   // 地獄火號哭時：持續回合數（含進入當回合）與莊家上限加成；g.hellfire 存剩餘回合
 const WATER = -3;   // 喝水的醉意變化
-const COIN_CAP = 999;
+const COIN_CAP = 999, HELL_COINS = 1500;   // 地獄火期間的金幣上限，進入時也直接補到這個數
 const FINAL_CUP_ROUNDS = 3;   // 最後億杯持續回合數（含發動當回合）；g.finalCup 存剩餘回合
 const POOL_BONUS = 20;   // 決定酒瓶候補的獎勵，每回合一次
 
@@ -529,7 +529,11 @@ const E = {
   mult(g) { return (E.has(g, 'double') ? 2 : 1) * (E.has(g, 'triple') ? 3 : 1); },
   conc(g, id, bless) { return Math.max(-99, Math.min(99, E.drink(g, id).conc * Math.pow(4, bless || 0) * E.mult(g))); },
   cupConc(g, i) { const c = g.R.cups[i]; return E.conc(g, c.d, c.bless); },
-  earn(g, n) { const b = g.coins; g.coins = Math.min(COIN_CAP, b + n); return g.coins - b; },
+  coinCap(g) { return g.hellfire ? HELL_COINS : COIN_CAP; },
+  /** 獲得金幣的倍率：把戲優先；沒有把戲倍率時，地獄火期間為 2 倍，兩者不疊加 */
+  gainMult(g) { const m = E.mult(g); return m > 1 ? m : g.hellfire ? 2 : 1; },
+  /** 已超過上限的金幣會保留，只是不再增加 */
+  earn(g, n) { const b = g.coins; g.coins = Math.max(b, Math.min(E.coinCap(g), b + n)); return g.coins - b; },
   /** 額外取得酒詭牌的機率：莊家醉意超過上限一半時提升 */
   extraChance(g) { return E.ratio(g) > 0.5 ? 0.5 : 1 / 3; },
   ratio(g) { return g.D.cur / g.D.cap; },
@@ -599,9 +603,10 @@ const E = {
       if (k === 'hellfire') {
         g.P.cap = g.P.fin = g.P.cur + 10;
         g.P.cur = Math.floor(g.P.cur * 0.5);
-        g.D.cap += HELL_CAP; g.hellfire = HELL_ROUNDS; g.hellSix = false;
+        g.D.cap += HELL_CAP; g.hellfire = HELL_ROUNDS; g.hellSix = false; g.coins = HELL_COINS;
         R.confiscate = 2;
         R.notes.push(`🌋 玩家醉意值上限變為 ${g.P.cap}，醉意值降為 ${g.P.cur}；莊家醉意值上限 +${HELL_CAP}；隨機沒收玩家兩張手牌。`);
+        R.notes.push(`🪙 金幣補到 ${HELL_COINS}，期間上限 ${HELL_COINS}、獲得的金幣 2 倍。`);
       }
     }
     g.pending = [];
@@ -699,7 +704,7 @@ const E = {
     return true;
   },
   confirmPool(g) {
-    if (!g.R.poolPaid) { g.R.poolPaid = true; E.earn(g, POOL_BONUS); }
+    if (!g.R.poolPaid) { g.R.poolPaid = true; E.earn(g, POOL_BONUS * E.gainMult(g)); }
     if (!g.R.trickDone && g.R.nTricks > 0) {
       E.drawTricks(g);
       g.R.freeChange = g.R.rich && !g.hellfire && E.rnd() < 0.5;
@@ -867,7 +872,7 @@ const E = {
     const pUp = (R.puke ? 0 : p) + (E.has(g, 'hangover') ? 3 : 0) + (g.hellfire ? 1 : 0);
     let dUp = d + (R.puke ? p : 0);
     if (E.has(g, 'reversal')) dUp = -dUp;
-    R.settle = { raw, p, d, halved, pUp, dUp, pTo: Math.max(0, g.P.cur + pUp), dTo: Math.max(0, g.D.cur + dUp), capDown: E.has(g, 'challenger') && p <= d, coins: E.int(30, 50) * E.mult(g) };
+    R.settle = { raw, p, d, halved, pUp, dUp, pTo: Math.max(0, g.P.cur + pUp), dTo: Math.max(0, g.D.cur + dUp), capDown: E.has(g, 'challenger') && p <= d, coins: E.int(30, 50) * E.gainMult(g) };
     R.drunk = R.cups.map(c => { const x = E.drink(g, c.d); return { name: x.name, card: x.card }; });
     R.cups.forEach(c => { c.shown = true; });
     g.phase = 'settle';
@@ -878,14 +883,14 @@ const E = {
     if (s.capDown) { P.cap = P.fin = Math.max(0, P.cap - 10); out.push('🥊 玩家沒有喝得比莊家烈，醉意值上限 −10。'); }
     const pl = P.cur > P.cap, dl = D.cur > D.cap;
     if (pl || dl) { g.result = pl && dl ? 'tie' : pl ? 'demon' : 'player'; g.phase = 'over'; return out; }
-    const got = E.earn(g, s.coins); out.push(`🪙 存活獎勵 +${got} 金幣${got < s.coins ? `（已達上限 ${COIN_CAP}）` : ''}。`);
+    const got = g.lastReward = E.earn(g, s.coins); out.push(`🪙 存活獎勵 +${got} 金幣${got < s.coins ? `（已達上限 ${E.coinCap(g)}）` : ''}。`);
     if (P.cur === P.fin && !g.done.requiem) g.pending.push('requiem');
     if (D.cur === D.fin && !g.finalCup && !g.done.lament) g.pending.push('lament');
     else if (D.cur === D.fin && g.finalCup && !g.done.hellfire) g.pending.push('hellfire');
     else if (g.finalCup && D.cur >= D.fin) { D.cur = D.fin - 10; out.push(`👑 最後億杯發動：莊家醉意值降至 ${D.cur}。`); }
     if (g.finalCup && --g.finalCup === 0) { D.cap -= 10; out.push(`👑 最後億杯結束，莊家醉意值上限回到 ${D.cap}。`); }
     if (g.hellfire && --g.hellfire === 0) {
-      D.cap -= HELL_CAP; out.push(`🌋 地獄火號哭時結束，莊家醉意值上限回到 ${D.cap}，玩家不再空腹。`);
+      D.cap -= HELL_CAP; out.push(`🌋 地獄火號哭時結束，莊家醉意值上限回到 ${D.cap}，玩家不再空腹，金幣上限回到 ${COIN_CAP}（手上的金幣保留）。`);
       if (D.cur > D.cap) { const b = D.cur; D.cur = Math.max(0, D.cap - (b - D.cap)); out.push(`😈 莊家醉意超出上限 ${b - D.cap}，反彈扣回：${b} → ${D.cur}。`); }
     }
     E.startRound(g);
@@ -1075,7 +1080,7 @@ const STAGES = {
     const txt = {
       requiem: '玩家的醉意值剛好等於終局值。手牌全部清空並獲得一張「查驗」，接著自選手牌補滿。莊家必定觸發一種酒局把戲。',
       lament: '莊家的醉意值剛好等於終局值。莊家觸發兩種酒局把戲，玩家的醉意值上限降低。',
-      hellfire: '「最後億杯」狀態下的莊家進入終局。玩家的醉意值減半、上限重設，並被沒收兩張手牌。接下來 3 回合（含本回合）：莊家上限 +50、每回合觸發三種酒局把戲，玩家每回合隨機丟棄一張手牌，並因「空腹」每回合醉意額外 +1。'
+      hellfire: '「最後億杯」狀態下的莊家進入終局。玩家的醉意值減半、上限重設，並被沒收兩張手牌。接下來 3 回合（含本回合）：莊家上限 +50、每回合觸發三種酒局把戲，玩家每回合隨機丟棄一張手牌，並因「空腹」每回合醉意額外 +1。玩家的金幣直接補到 1500，期間獲得的金幣 2 倍。'
     };
     return stageHTML('雙方', '終局', '有人剛好踩在終局醉意值上。', G.R.finales.map(f => `<div class="rounded-2xl border border-[#ff1e42]/50 bg-[#ff1e42]/10 p-4 mb-3 text-center">
       <div class="text-4xl">${FINALES[f].icon}</div><div class="font-gothic text-2xl font-black neon-text-red mt-1">${FINALES[f].name}</div><p class="text-sm text-gray-200 mt-2 leading-relaxed">${txt[f]}</p></div>`).join('') + notesHTML(),
@@ -1098,7 +1103,7 @@ const STAGES = {
   },
   pool() {
     const c = E.rerollCost(G), after = G.R.trickDone, free = E.freeRerolls(G), [n0, base, step] = E.rerollRule(G);
-    return stageHTML('玩家', after ? '把戲改變了酒瓶候補' : '這三杯酒，接受嗎？', '上方是本回合的酒瓶候補。可以確定，或花金幣重抽，不限次數。' + `本回合有 ${n0} 次免費更改，之後從 ${base} 金幣起，每次${step ? `多 ${step}` : '加倍'}。` + (G.R.poolPaid ? '' : `確定後獲得 ${POOL_BONUS} 金幣。`), notesHTML(),
+    return stageHTML('玩家', after ? '把戲改變了酒瓶候補' : '這三杯酒，接受嗎？', '上方是本回合的酒瓶候補。可以確定，或花金幣重抽，不限次數。' + `本回合有 ${n0} 次免費更改，之後從 ${base} 金幣起，每次${step ? `多 ${step}` : '加倍'}。` + (G.R.poolPaid ? '' : `確定後獲得 ${POOL_BONUS * E.gainMult(G)} 金幣。`), notesHTML(),
       btn('ghost', c === 0 ? `更改（免費，剩 ${free} 次）` : `更改（🪙 ${c}）`, 'go.reroll()', c > G.coins) + btn('main', '確定酒瓶候補', 'go.poolOk()'));
   },
   trick() {
@@ -1278,7 +1283,7 @@ const go = {
   drankOk() { if (E.confirmDrank(G, U.drankP, U.drankD)) { FX.card(); render(true); } },
   apply() { G.P.cur = G.R.settle.pTo; G.D.cur = G.R.settle.dTo; FX.card(); render(); },
   finish() {
-    const s = G.R.settle, done = () => { const before = G.coins; E.finishSettle(G); U = freshUI(); if (G.phase === 'over') FX.trick(); else { FX.coin(); toast(G.coins > before ? `🪙 存活獎勵 +${G.coins - before} 金幣` : '🪙 金幣已達上限 999', '#ffd700'); } render(true); };
+    const s = G.R.settle, done = () => { E.finishSettle(G); U = freshUI(); if (G.phase === 'over') FX.trick(); else { FX.coin(); toast(G.lastReward ? `🪙 存活獎勵 +${G.lastReward} 金幣` : '🪙 金幣已達上限', '#ffd700'); } render(true); };
     if (G.P.cur !== s.pTo || G.D.cur !== s.dTo) ask('醉意值還沒對上', `依本回合喝的酒，莊家應為 ${s.dTo}、玩家應為 ${s.pTo}。現在是莊家 ${G.D.cur}、玩家 ${G.P.cur}。`, '照現在的數字結算', done); else done();
   }
 };
@@ -1303,7 +1308,7 @@ function openRulesModal() {
     ul([EXCLUSIVE.map(t => TRICKS[t].name).join('、') + '：任兩種不會同時出現', '天天天國地獄國與戰慄的狂妄也不會同時出現', '地獄萬稅可以和任何把戲同時出現，手牌固定每張 100 金幣，不受雙倍、三倍影響', '同一種把戲不會連續兩回合出現', '6 倍：把戲一個一個抽，抽到三倍狂歡時，有 1% 機率讓雙倍歡樂一起出現，佔用下一個位置；沒有位置就無視。這個機率獨立計算，不影響上表', '地獄火號哭時期間，6 倍的機率升為 5%。最後一個才抽到三倍狂歡時，雙倍歡樂會取代第一個抽到的把戲。每次地獄火期間最多出現一次 6 倍', '地獄火號哭時期間，' + HELL_REPEAT.map(t => TRICKS[t].name).join('、') + '可以連續出現', '被排除的把戲，機率按比例分給其他把戲。能抽的不夠時，才會抽到 0% 的把戲']) +
     h('酒局把戲') + Object.values(TRICKS).map(t => `<p><b class="text-white">${t.icon} ${t.name}</b><br>${t.desc}</p>`).join('') +
     h('終局') + ul(['<b>鎮魂曲雙重奏</b>（玩家）：手牌清空後自選補滿，莊家必定觸發一種把戲', '<b>輓歌徹夜迴響</b>（莊家，沒有最後億杯）：觸發兩種把戲，玩家上限降低「剩餘空間」的四分之一', '<b>地獄火號哭時</b>（莊家，有最後億杯）：玩家上限＝當前醉意 +10 後醉意減半，沒收兩張手牌。持續 3 回合（含進入當回合）：莊家上限 +50，每回合必定觸發三種把戲（不含最後億杯），玩家每回合隨機丟棄一張手牌，並因「空腹」每回合醉意額外 +1']) +
-    h('規則書沒寫明、本站採用的判定') + ul(['把戲若會改變酒種，會重抽候補，玩家可再次確定或更改，更改費用接續計算', '惡魔的呢喃是額外的第 4 杯，莊家改從剩下 3 杯抽', '嘔吐之吻餵給莊家的酒不算玩家喝下，不會獲得對應酒詭牌', '腦霧會取消本回合已發動的把戲，但倒好的酒、已減半的醉意、已沒收的手牌與最後億杯不變', '玩家上限改變時，終局醉意值一起改變', '每種終局一場只會發生一次', '水喝下醉意 −3，最低降到 0。雙倍、三倍與惡魔的祝福也會放大水的效果；莊家在顛倒是非時喝水，醉意反而 +3', '最後億杯從發動當回合起算 3 回合，第 3 回合結算後上限的 +10 一併取消；生效期間不會再被抽到，結束後可以再次出現', '地獄火號哭時的第一回合，除了沒收兩張，也會再隨機丟棄一張', '空腹的 +1 不受雙倍、三倍影響，喝水或用嘔吐之吻時照樣計算', '地獄火號哭時在第 3 回合結算後結束，+50 收回。此時莊家醉意若超過上限，超出多少就從上限往下扣多少（例：上限 135、醉意 160，醉意變為 110）']) +
+    h('規則書沒寫明、本站採用的判定') + ul(['把戲若會改變酒種，會重抽候補，玩家可再次確定或更改，更改費用接續計算', '惡魔的呢喃是額外的第 4 杯，莊家改從剩下 3 杯抽', '嘔吐之吻餵給莊家的酒不算玩家喝下，不會獲得對應酒詭牌', '腦霧會取消本回合已發動的把戲，但倒好的酒、已減半的醉意、已沒收的手牌與最後億杯不變', '玩家上限改變時，終局醉意值一起改變', '每種終局一場只會發生一次', '水喝下醉意 −3，最低降到 0。雙倍、三倍與惡魔的祝福也會放大水的效果；莊家在顛倒是非時喝水，醉意反而 +3', '最後億杯從發動當回合起算 3 回合，第 3 回合結算後上限的 +10 一併取消；生效期間不會再被抽到，結束後可以再次出現', '地獄火號哭時的第一回合，除了沒收兩張，也會再隨機丟棄一張', '地獄火號哭時開始時，玩家金幣直接變成 1500，期間上限也是 1500，獲得的金幣 2 倍。遇到雙倍、三倍把戲時只算把戲的倍率，不疊加。結束後上限回到 999，手上超過的金幣保留，但要花到 999 以下才會再增加', '空腹的 +1 不受雙倍、三倍影響，喝水或用嘔吐之吻時照樣計算', '地獄火號哭時在第 3 回合結算後結束，+50 收回。此時莊家醉意若超過上限，超出多少就從上限往下扣多少（例：上限 135、醉意 160，醉意變為 110）']) +
     h('喝酒安全') + ul(['濃度是遊戲分數，不是酒精度數。每杯倒一小口（約 10 ml）就好', '隨時可以換成水或無酒精飲料，分數照算', '喝完不開車。有人叫不醒、呼吸變慢或嘴唇發紫：讓他側躺、不要離開，立刻打 119']);
   $('rules-modal').classList.remove('hidden');
 }
