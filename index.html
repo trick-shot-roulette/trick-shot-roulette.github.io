@@ -226,7 +226,7 @@
             <span class="text-xs font-mono-tech uppercase tracking-widest text-[#ff2a85]">莊家準備階段</span>
             <h2 class="text-xl sm:text-2xl font-black text-white mt-0.5">設定現實酒單與對應酒詭牌</h2>
             <p class="text-xs sm:text-sm text-gray-300 mt-1">
-              由莊家依現場準備的 6 款酒填寫酒名、濃度與對應酒詭牌，另外準備一壺水。設定會存在這支裝置的瀏覽器裡。
+              由莊家依現場準備的 6 款酒填寫酒名、濃度與對應酒詭牌，另外準備一壺水（喝下醉意 −3）。設定會存在這支裝置的瀏覽器裡。
             </p>
           </div>
           <button onclick="resetDefaultDrinks()" class="self-start px-3 py-1.5 rounded-xl text-xs bg-white/5 hover:bg-white/10 border border-white/15 text-gray-300">
@@ -449,10 +449,10 @@ const TRICKS = {
   finalCup: { name: '最後億杯', icon: '👑', desc: '附加狀態「最後億杯」，持續 3 回合（含本回合），期間莊家醉意值上限 +10。結算時若 終局醉意值 ≤ 莊家醉意值 ≤ 上限，莊家醉意值降至 終局醉意值 −10。' },
   double: { name: '雙倍歡樂', icon: '✌️', desc: '本回合獲得的金幣、消耗的金幣與酒精濃度全部變為 2 倍，累積到下一次酒局把戲的進度也變為 2 倍。' },
   triple: { name: '三倍狂歡', icon: '🎉', desc: '本回合獲得的金幣、消耗的金幣與酒精濃度全部變為 3 倍，下一回合必定觸發酒局把戲。' },
-  sober: { name: '醒酒水', icon: '💧', desc: '本回合酒瓶候補中必出一杯以上的水。' },
+  sober: { name: '醒酒水', icon: '💧', desc: '本回合酒瓶候補中必出一杯以上的水（喝下醉意 −3）。' },
   whisper: { name: '惡魔的呢喃', icon: '🩸', desc: '莊家當前醉意值減半（無條件捨去），酒瓶候補加入一杯「惡魔的呢喃」：莊家把所有酒都倒一點進杯中，濃度等於莊家減半後的醉意值。' },
   arrogance: { name: '戰慄的狂妄', icon: '🔥', desc: '本回合酒瓶候補只剩下濃度 5 以上的酒。' },
-  heavenHell: { name: '天天天國地獄國', icon: '⛩️', desc: '本回合酒瓶候補只剩下水和濃度 9 的酒。' },
+  heavenHell: { name: '天天天國地獄國', icon: '⛩️', desc: '本回合酒瓶候補只剩下水（喝下醉意 −3）和濃度 9 的酒。' },
   challenger: { name: '你才是挑戰者唷', icon: '🥊', desc: '本回合玩家若沒有喝下濃度比莊家更高的酒，玩家的醉意值上限 −10，直到遊戲結束。' },
   reversal: { name: '顛倒是非', icon: '🔄', desc: '本回合莊家的醉意值改為依所喝之酒的濃度「減少」。' },
   hangover: { name: '宿醉', icon: '🤕', desc: '沒收玩家一張手牌，本回合玩家醉意值上升額外 +3。' },
@@ -467,6 +467,7 @@ const FINALES = {
 };
 const HAND_LIMIT = 7;
 const HELL_ROUNDS = 3, HELL_CAP = 50;   // 地獄火號哭時：持續回合數（含進入當回合）與莊家上限加成；g.hellfire 存剩餘回合
+const WATER = -3;   // 喝水的醉意變化
 const COIN_CAP = 999;
 const FINAL_CUP_ROUNDS = 3;   // 最後億杯持續回合數（含發動當回合）；g.finalCup 存剩餘回合
 const POOL_BONUS = 20;   // 決定酒瓶候補的獎勵，每回合一次
@@ -491,13 +492,13 @@ const E = {
   },
 
   drink(g, id) {
-    if (id === 'water') return { id, name: '水', conc: 0, card: null };
+    if (id === 'water') return { id, name: '水', conc: WATER, card: null };
     if (id === 'whisper') return { id, name: '惡魔的呢喃', conc: g.R.whisper, card: null };
     return g.drinks.find(d => d.id === id);
   },
   has(g, t) { return g.R.tricks.includes(t); },
   mult(g) { return (E.has(g, 'double') ? 2 : 1) * (E.has(g, 'triple') ? 3 : 1); },
-  conc(g, id, bless) { return Math.min(99, E.drink(g, id).conc * Math.pow(4, bless || 0) * E.mult(g)); },
+  conc(g, id, bless) { return Math.max(-99, Math.min(99, E.drink(g, id).conc * Math.pow(4, bless || 0) * E.mult(g))); },
   cupConc(g, i) { const c = g.R.cups[i]; return E.conc(g, c.d, c.bless); },
   earn(g, n) { const b = g.coins; g.coins = Math.min(COIN_CAP, b + n); return g.coins - b; },
   ratio(g) { return g.D.cur / g.D.cap; },
@@ -749,11 +750,11 @@ const E = {
     const sum = a => a.reduce((s, i) => s + E.cupConc(g, i), 0);
     let p = sum(R.playerPicks); const raw = p, d = sum(R.dealerPicks);
     const halved = R.bothHands && E.rnd() < 0.33;
-    if (halved) p = Math.floor(p / 2);
+    if (halved) p = Math.trunc(p / 2);
     const pUp = (R.puke ? 0 : p) + (E.has(g, 'hangover') ? 3 : 0) + (g.hellfire ? 1 : 0);
     let dUp = d + (R.puke ? p : 0);
     if (E.has(g, 'reversal')) dUp = -dUp;
-    R.settle = { raw, p, d, halved, pUp, dUp, pTo: g.P.cur + pUp, dTo: Math.max(0, g.D.cur + dUp), capDown: E.has(g, 'challenger') && p <= d, coins: E.int(30, 50) * E.mult(g) };
+    R.settle = { raw, p, d, halved, pUp, dUp, pTo: Math.max(0, g.P.cur + pUp), dTo: Math.max(0, g.D.cur + dUp), capDown: E.has(g, 'challenger') && p <= d, coins: E.int(30, 50) * E.mult(g) };
     R.drunk = R.cups.map(c => { const x = E.drink(g, c.d); return { name: x.name, card: x.card }; });
     R.cups.forEach(c => { c.shown = true; });
     g.phase = 'settle';
@@ -934,12 +935,13 @@ function renderPool() {
     const d = E.drink(G, id);
     return `<div class="rounded-xl bg-black/40 border border-white/10 p-2.5 text-center min-w-0">
       <div class="text-sm font-bold text-white break-words">${esc(d.name)}</div>
-      <div class="font-mono-tech text-2xl font-bold text-[#ffd700] leading-tight">+${E.conc(G, id, 0)}</div>
+      <div class="font-mono-tech text-2xl font-bold text-[#ffd700] leading-tight">${signed(E.conc(G, id, 0))}</div>
       <div class="text-xs text-gray-300">${d.card ? CARDS[d.card].icon + ' ' + CARDS[d.card].name : '無酒詭牌'}</div></div>`;
   }).join('');
   $('pool-status-note').textContent = G.phase === 'pool' ? '尚未確定' : '順序與酒杯位置無關';
 }
 
+const signed = n => (n < 0 ? '−' : '+') + Math.abs(n);
 const cupLabel = i => `${i + 1} 號杯`;
 function cupHTML(i, o = {}) {
   const c = G.R.cups[i], known = c.shown || o.reveal, d = known ? E.drink(G, c.d) : null;
@@ -948,7 +950,7 @@ function cupHTML(i, o = {}) {
     <span class="text-3xl" aria-hidden="true">${known ? (c.d === 'water' ? '💧' : '🥃') : '🥃'}</span>
     <span class="font-black text-white">${cupLabel(i)}</span>
     <span class="text-sm ${known ? 'text-[#ffd700]' : 'text-gray-400'} break-words">${known ? esc(d.name) : '？？？'}</span>
-    <span class="text-xs text-gray-300">${known ? `濃度 ${E.cupConc(G, i)}${d.card ? '｜' + CARDS[d.card].name : ''}` : c.bless ? `濃度 ×${Math.pow(4, c.bless)}` : '&nbsp;'}</span>
+    <span class="text-xs text-gray-300">${known ? `${c.d === 'water' ? '醉意' : '濃度'} ${String(E.cupConc(G, i)).replace('-', '−')}${d.card ? '｜' + CARDS[d.card].name : ''}` : c.bless ? `濃度 ×${Math.pow(4, c.bless)}` : '&nbsp;'}</span>
     ${known && c.bless ? `<span class="text-xs text-[#ff85b8]">祝福 ×${Math.pow(4, c.bless)}</span>` : ''}</button>`;
 }
 const cups = html => `<div class="grid gap-2.5" style="grid-template-columns:repeat(${html.length === 4 ? 2 : Math.max(2, html.length)},minmax(0,1fr))">${html.join('')}</div>`;
@@ -995,7 +997,7 @@ const STAGES = {
   pour() {
     if (!U.peek) return stageHTML('莊家', '倒酒時間', '玩家請轉過頭去。確認玩家看不到螢幕後，莊家再按下按鈕查看每一杯要倒什麼。', notesHTML(), btn('main', '玩家已轉頭，顯示倒酒順序', 'go.peek()'));
     return stageHTML('莊家', '照這個順序倒酒', '1 號杯放在玩家面對時的最左邊，依序往右。倒好後先隱藏畫面，再請玩家轉回來。',
-      `<ol class="space-y-2">${G.R.cups.map((c, i) => `<li class="flex items-center gap-3 rounded-xl bg-black/40 border border-white/15 p-3"><span class="font-black text-[#ff85b8] w-16">${cupLabel(i)}</span><span class="flex-1 text-lg font-black text-white">${esc(E.drink(G, c.d).name)}${c.d === 'whisper' ? '<span class="block text-xs font-normal text-gray-300">把其他酒都倒一點進這杯</span>' : ''}</span><span class="text-sm text-gray-300">濃度 ${E.cupConc(G, i)}</span></li>`).join('')}</ol>`,
+      `<ol class="space-y-2">${G.R.cups.map((c, i) => `<li class="flex items-center gap-3 rounded-xl bg-black/40 border border-white/15 p-3"><span class="font-black text-[#ff85b8] w-16">${cupLabel(i)}</span><span class="flex-1 text-lg font-black text-white">${esc(E.drink(G, c.d).name)}${c.d === 'whisper' ? '<span class="block text-xs font-normal text-gray-300">把其他酒都倒一點進這杯</span>' : ''}</span><span class="text-sm text-gray-300">${c.d === 'water' ? '醉意' : '濃度'} ${String(E.cupConc(G, i)).replace('-', '−')}</span></li>`).join('')}</ol>`,
       btn('main', '倒好了，隱藏並繼續', 'go.poured()'));
   },
   cards() {
@@ -1163,7 +1165,7 @@ function openRulesModal() {
     h('酒局把戲的觸發') + ul(['莊家醉意 ≤ 25%：每 6 回合，10% 機率', '25%–50%：每 4 回合，50% 機率', '50%–75%：每 2 回合，80% 機率', '超過 75%：每 2 回合必定觸發兩種']) +
     h('酒局把戲') + Object.values(TRICKS).map(t => `<p><b class="text-white">${t.icon} ${t.name}</b><br>${t.desc}</p>`).join('') +
     h('終局') + ul(['<b>鎮魂曲雙重奏</b>（玩家）：手牌清空後自選補滿，莊家必定觸發一種把戲', '<b>輓歌徹夜迴響</b>（莊家，沒有最後億杯）：觸發兩種把戲，玩家上限降低「剩餘空間」的四分之一', '<b>地獄火號哭時</b>（莊家，有最後億杯）：玩家上限＝當前醉意 +10 後醉意減半，沒收兩張手牌。持續 3 回合（含進入當回合）：莊家上限 +50，每回合必定觸發三種把戲（不含最後億杯），玩家每回合隨機丟棄一張手牌，並因「空腹」每回合醉意額外 +1']) +
-    h('規則書沒寫明、本站採用的判定') + ul(['把戲若會改變酒種，會重抽候補，玩家可再次確定或更改，更改費用接續計算', '惡魔的呢喃是額外的第 4 杯，莊家改從剩下 3 杯抽', '嘔吐之吻餵給莊家的酒不算玩家喝下，不會獲得對應酒詭牌', '腦霧會取消本回合已發動的把戲，但倒好的酒、已減半的醉意、已沒收的手牌與最後億杯不變', '玩家上限改變時，終局醉意值一起改變', '每種終局一場只會發生一次', '最後億杯從發動當回合起算 3 回合，第 3 回合結算後上限的 +10 一併取消；生效期間不會再被抽到，結束後可以再次出現', '地獄火號哭時的第一回合，除了沒收兩張，也會再隨機丟棄一張', '空腹的 +1 不受雙倍、三倍影響，喝水或用嘔吐之吻時照樣計算', '地獄火號哭時在第 3 回合結算後結束，+50 收回。此時莊家醉意若超過上限，超出多少就從上限往下扣多少（例：上限 135、醉意 160，醉意變為 110）']) +
+    h('規則書沒寫明、本站採用的判定') + ul(['把戲若會改變酒種，會重抽候補，玩家可再次確定或更改，更改費用接續計算', '惡魔的呢喃是額外的第 4 杯，莊家改從剩下 3 杯抽', '嘔吐之吻餵給莊家的酒不算玩家喝下，不會獲得對應酒詭牌', '腦霧會取消本回合已發動的把戲，但倒好的酒、已減半的醉意、已沒收的手牌與最後億杯不變', '玩家上限改變時，終局醉意值一起改變', '每種終局一場只會發生一次', '水喝下醉意 −3，最低降到 0。雙倍、三倍與惡魔的祝福也會放大水的效果；莊家在顛倒是非時喝水，醉意反而 +3', '最後億杯從發動當回合起算 3 回合，第 3 回合結算後上限的 +10 一併取消；生效期間不會再被抽到，結束後可以再次出現', '地獄火號哭時的第一回合，除了沒收兩張，也會再隨機丟棄一張', '空腹的 +1 不受雙倍、三倍影響，喝水或用嘔吐之吻時照樣計算', '地獄火號哭時在第 3 回合結算後結束，+50 收回。此時莊家醉意若超過上限，超出多少就從上限往下扣多少（例：上限 135、醉意 160，醉意變為 110）']) +
     h('喝酒安全') + ul(['濃度是遊戲分數，不是酒精度數。每杯倒一小口（約 10 ml）就好', '隨時可以換成水或無酒精飲料，分數照算', '喝完不開車。有人叫不醒、呼吸變慢或嘴唇發紫：讓他側躺、不要離開，立刻打 119']);
   $('rules-modal').classList.remove('hidden');
 }
