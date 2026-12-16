@@ -466,6 +466,8 @@ const FINALES = {
   hellfire: { name: '地獄火號哭時', icon: '🌋', side: 'D', tricks: 3 }
 };
 const HAND_LIMIT = 7;
+const COIN_CAP = 999;
+const POOL_BONUS = 20;   // 決定酒瓶候補的獎勵，每回合一次
 
 const E = {
   rnd: Math.random,
@@ -495,6 +497,7 @@ const E = {
   mult(g) { return (E.has(g, 'double') ? 2 : 1) * (E.has(g, 'triple') ? 3 : 1); },
   conc(g, id, bless) { return Math.min(99, E.drink(g, id).conc * Math.pow(4, bless || 0) * E.mult(g)); },
   cupConc(g, i) { const c = g.R.cups[i]; return E.conc(g, c.d, c.bless); },
+  earn(g, n) { const b = g.coins; g.coins = Math.min(COIN_CAP, b + n); return g.coins - b; },
   ratio(g) { return g.D.cur / g.D.cap; },
   tier(g) {
     const r = E.ratio(g);
@@ -624,6 +627,7 @@ const E = {
     return true;
   },
   confirmPool(g) {
+    if (!g.R.poolPaid) { g.R.poolPaid = true; E.earn(g, POOL_BONUS); }
     if (!g.R.trickDone && g.R.nTricks > 0) {
       const avail = E.availTricks(g);
       g.R.offered = E.shuffle(avail).slice(0, g.R.nTricks);
@@ -754,7 +758,7 @@ const E = {
     if (s.capDown) { P.cap = P.fin = Math.max(0, P.cap - 10); out.push('🥊 玩家沒有喝得比莊家烈，醉意值上限 −10。'); }
     const pl = P.cur > P.cap, dl = D.cur > D.cap;
     if (pl || dl) { g.result = pl && dl ? 'tie' : pl ? 'demon' : 'player'; g.phase = 'over'; return out; }
-    g.coins += s.coins; out.push(`🪙 存活獎勵 +${s.coins} 金幣。`);
+    const got = E.earn(g, s.coins); out.push(`🪙 存活獎勵 +${got} 金幣${got < s.coins ? `（已達上限 ${COIN_CAP}）` : ''}。`);
     if (P.cur === P.fin && !g.done.requiem) g.pending.push('requiem');
     if (D.cur === D.fin && !g.finalCup && !g.done.lament) g.pending.push('lament');
     else if (D.cur === D.fin && g.finalCup && !g.done.hellfire) g.pending.push('hellfire');
@@ -965,7 +969,7 @@ const STAGES = {
   },
   pool() {
     const c = E.rerollCost(G), after = G.R.trickDone;
-    return stageHTML('玩家', after ? '把戲改變了酒瓶候補' : '這三杯酒，接受嗎？', '上方是本回合的酒瓶候補。可以確定，或花金幣重抽，不限次數。每回合第一次更改免費。', notesHTML(),
+    return stageHTML('玩家', after ? '把戲改變了酒瓶候補' : '這三杯酒，接受嗎？', '上方是本回合的酒瓶候補。可以確定，或花金幣重抽，不限次數。每回合第一次更改免費。' + (G.R.poolPaid ? '' : `確定後獲得 ${POOL_BONUS} 金幣。`), notesHTML(),
       btn('ghost', c === 0 ? '更改（免費一次）' : `更改（🪙 ${c}）`, 'go.reroll()', c > G.coins) + btn('main', '確定酒瓶候補', 'go.poolOk()'));
   },
   trick() {
@@ -1105,7 +1109,11 @@ const go = {
   reqOk() { if (E.confirmRequiem(G, U.req)) { U = freshUI(); FX.card(); render(true); } },
   discard() { if (E.discard(G, U.discard)) { U = freshUI(); FX.card(); render(true); } },
   reroll() { const c = E.rerollCost(G); if (E.reroll(G)) { c ? FX.coin() : FX.tap(); render(); } },
-  poolOk() { E.confirmPool(G); G.phase === 'trick' ? FX.trick() : FX.tap(); render(true); },
+  poolOk() {
+    const before = G.coins; E.confirmPool(G);
+    if (G.coins > before) { FX.coin(); toast(`🪙 決定酒瓶候補 +${G.coins - before} 金幣`, '#ffd700'); }
+    G.phase === 'trick' ? FX.trick() : FX.tap(); render(true);
+  },
   change(i) { if (E.changeTrick(G, i)) { FX.coin(); render(); } },
   accept() { E.acceptTricks(G); FX.trick(); render(true); },
   peek() { U.peek = true; FX.tap(); render(); },
@@ -1128,7 +1136,7 @@ const go = {
   cheers() { if (E.toSettle(G)) { FX.clink(); render(true); } },
   apply() { G.P.cur = G.R.settle.pTo; G.D.cur = G.R.settle.dTo; FX.card(); render(); },
   finish() {
-    const s = G.R.settle, done = () => { const before = G.coins; E.finishSettle(G); U = freshUI(); if (G.phase === 'over') FX.trick(); else { FX.coin(); toast(`🪙 存活獎勵 +${G.coins - before} 金幣`, '#ffd700'); } render(true); };
+    const s = G.R.settle, done = () => { const before = G.coins; E.finishSettle(G); U = freshUI(); if (G.phase === 'over') FX.trick(); else { FX.coin(); toast(G.coins > before ? `🪙 存活獎勵 +${G.coins - before} 金幣` : '🪙 金幣已達上限 999', '#ffd700'); } render(true); };
     if (G.P.cur !== s.pTo || G.D.cur !== s.dTo) ask('醉意值還沒對上', `依本回合喝的酒，莊家應為 ${s.dTo}、玩家應為 ${s.pTo}。現在是莊家 ${G.D.cur}、玩家 ${G.P.cur}。`, '照現在的數字結算', done); else done();
   }
 };
@@ -1137,7 +1145,7 @@ const go = {
 function openRulesModal() {
   const ds = G ? G.drinks : drinks, h = t => `<h4 class="text-base font-black text-[#ff5fa3] pt-2">${t}</h4>`, ul = a => `<ul class="list-disc pl-5 space-y-1.5">${a.map(x => `<li>${x}</li>`).join('')}</ul>`;
   $('rules-modal-body').innerHTML =
-    h('一回合的流程') + `<ol class="list-decimal pl-5 space-y-1.5">${['玩家獲得上回合喝下的酒對應的酒詭牌（一杯一張），超過 7 張要丟棄', '網站抽出三杯酒瓶候補，玩家確定或更改（首次免費，之後 30、60、120… 金幣）', '依進度觸發酒局把戲，玩家接受或花金幣更換（150、250、350…）', '莊家看著網站倒酒，玩家不能偷看', '玩家使用手牌，張數不限', '玩家拿走一杯，莊家再用網站抽一杯', '乾杯，調整醉意值，存活獲得 30–50 金幣'].map(x => `<li>${x}</li>`).join('')}</ol>` +
+    h('一回合的流程') + `<ol class="list-decimal pl-5 space-y-1.5">${['玩家獲得上回合喝下的酒對應的酒詭牌（一杯一張），超過 7 張要丟棄', '網站抽出三杯酒瓶候補，玩家確定或更改（首次免費，之後 30、60、120… 金幣），確定後獲得 20 金幣（每回合一次，金幣上限 999）', '依進度觸發酒局把戲，玩家接受或花金幣更換（150、250、350…）', '莊家看著網站倒酒，玩家不能偷看', '玩家使用手牌，張數不限', '玩家拿走一杯，莊家再用網站抽一杯', '乾杯，調整醉意值，存活獲得 30–50 金幣'].map(x => `<li>${x}</li>`).join('')}</ol>` +
     h('勝敗') + ul(['結算時醉意值超過自己的上限就落敗，雙方都超過則平手', '結算時剛好等於終局醉意值，下一回合進入終局']) +
     h('酒詭牌') + CARD_ORDER.map(c => { const d = ds.find(x => x.card === c); return `<p><b class="text-white">${CARDS[c].icon} ${CARDS[c].name}</b>（${esc(d.name)}，濃度 ${d.conc}，所需醉意 ${CARDS[c].req}）<br>${CARDS[c].desc}</p>`; }).join('') +
     h('酒局把戲的觸發') + ul(['莊家醉意 ≤ 25%：每 6 回合，10% 機率', '25%–50%：每 4 回合，50% 機率', '50%–75%：每 2 回合，80% 機率', '超過 75%：每 2 回合必定觸發兩種']) +
