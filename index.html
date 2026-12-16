@@ -446,7 +446,7 @@ const CARDS = {
   brainFog: { name: '腦霧', icon: '🌫️', conc: 9, req: 52, drink: '威士忌', desc: '本回合莊家陷入醉倒狀態：酒局把戲失效，莊家喝的酒由玩家決定。使用後計時，期間玩家可自由調整雙方的當前醉意值。' }
 };
 const TRICKS = {
-  finalCup: { name: '終杯宣言', icon: '👑', desc: '附加狀態「終杯宣言」，莊家醉意值上限 +10，此狀態不會消失。結算時若 終局醉意值 ≤ 莊家醉意值 ≤ 上限，莊家醉意值降至 終局醉意值 −10。' },
+  finalCup: { name: '終杯宣言', icon: '👑', desc: '附加狀態「終杯宣言」，持續 3 回合（含本回合），期間莊家醉意值上限 +10。結算時若 終局醉意值 ≤ 莊家醉意值 ≤ 上限，莊家醉意值降至 終局醉意值 −10。' },
   double: { name: '雙倍歡樂', icon: '✌️', desc: '本回合獲得的金幣、消耗的金幣與酒精濃度全部變為 2 倍，累積到下一次酒局把戲的進度也變為 2 倍。' },
   triple: { name: '三倍狂歡', icon: '🎉', desc: '本回合獲得的金幣、消耗的金幣與酒精濃度全部變為 3 倍，下一回合必定觸發酒局把戲。' },
   sober: { name: '醒酒水', icon: '💧', desc: '本回合酒瓶候補中必出一杯以上的水。' },
@@ -467,6 +467,7 @@ const FINALES = {
 };
 const HAND_LIMIT = 7;
 const COIN_CAP = 999;
+const FINAL_CUP_ROUNDS = 3;   // 終杯宣言持續回合數（含發動當回合）；g.finalCup 存剩餘回合
 const POOL_BONUS = 20;   // 決定酒瓶候補的獎勵，每回合一次
 
 const E = {
@@ -636,7 +637,7 @@ const E = {
   },
 
   /* ---------- 酒局把戲 ---------- */
-  availTricks(g) { return Object.keys(TRICKS).filter(t => !(t === 'finalCup' && g.finalCup)); },
+  availTricks(g) { return Object.keys(TRICKS).filter(t => !(t === 'finalCup' && (g.finalCup || g.R.finales.includes('hellfire')))); },
   changeCost(g) { return 150 + 100 * g.R.changes; },
   changeTrick(g, i) {
     const c = E.changeCost(g);
@@ -648,7 +649,7 @@ const E = {
   acceptTricks(g) {
     const R = g.R;
     R.tricks = R.offered.slice(); R.trickDone = true;
-    if (E.has(g, 'finalCup')) { g.finalCup = true; g.D.cap += 10; R.notes.push('👑 莊家進入「終杯宣言」狀態。'); }
+    if (E.has(g, 'finalCup')) { g.finalCup = FINAL_CUP_ROUNDS; g.D.cap += 10; R.notes.push(`👑 莊家進入「終杯宣言」狀態，持續 ${FINAL_CUP_ROUNDS} 回合。`); }
     if (E.has(g, 'triple')) g.forceTrick = true;
     if (E.has(g, 'whisper')) { g.D.cur = Math.floor(g.D.cur / 2); R.whisper = g.D.cur; R.notes.push(`🩸 莊家醉意值減半為 ${g.D.cur}。`); }
     if (E.has(g, 'hangover')) {
@@ -704,7 +705,7 @@ const E = {
       g.hand = [];
       return '本回合玩家喝下的濃度將轉嫁給莊家，手牌已封存。';
     }
-    // 腦霧：本回合把戲失效（終杯宣言為永久狀態，不受影響）
+    // 腦霧：本回合把戲失效（終杯宣言是持續狀態，不受影響）
     R.fog = true;
     if (E.has(g, 'triple')) g.forceTrick = false;
     if (R.tricks.some(t => t !== 'finalCup')) { R.cancelled = true; R.tricks = R.tricks.filter(t => t === 'finalCup'); R.lock = null; }
@@ -763,6 +764,7 @@ const E = {
     if (D.cur === D.fin && !g.finalCup && !g.done.lament) g.pending.push('lament');
     else if (D.cur === D.fin && g.finalCup && !g.done.hellfire) g.pending.push('hellfire');
     else if (g.finalCup && D.cur >= D.fin) { D.cur = D.fin - 10; out.push(`👑 終杯宣言發動：莊家醉意值降至 ${D.cur}。`); }
+    if (g.finalCup && --g.finalCup === 0) { D.cap -= 10; out.push(`👑 終杯宣言結束，莊家醉意值上限回到 ${D.cap}。`); }
     E.startRound(g);
     g.R.notes = out.concat(g.R.notes);
     return out;
@@ -864,7 +866,7 @@ function startGame() {
   const go = () => { G = E.newGame(JSON.parse(JSON.stringify(drinks)).map(d => ({ ...d, name: d.name.trim() })), fogMode); U = freshUI(); FX.clink(); render(true); };
   if (store.get(K_GAME)) ask('開新遊戲？', '會覆蓋上一場還沒結束的遊戲。', '開新遊戲', go); else go();
 }
-function resumeGame() { const s = store.get(K_GAME); if (s && s.v === 1) { G = s; U = freshUI(); render(true); } }
+function resumeGame() { const s = store.get(K_GAME); if (s && s.v === 1) { G = s; if (G.finalCup === true) G.finalCup = FINAL_CUP_ROUNDS; U = freshUI(); render(true); } }
 function confirmResetGame() { if (!G) return resetDefaultDrinks(); ask('結束這場遊戲？', '目前的進度會清除，回到酒單設定。', '結束遊戲', quitGame); }
 function quitGame() { store.del(K_GAME); G = null; U = freshUI(); render(true); }
 
@@ -902,7 +904,7 @@ function renderHUD() {
   $('trick-progress-text').textContent = G.forceTrick ? '下回合必定觸發' : `${G.progress}/${t.every}（${Math.round(t.p * 100)}%）`;
   $('hand-count-text').textContent = `${G.hand.length} / ${HAND_LIMIT}`;
   const b = [], R = G.R, add = (txt, c, desc) => b.push(`<span class="px-2 py-1 rounded-lg text-xs font-bold border" style="color:${c};border-color:${c}66;background:${c}1a" title="${esc(desc || '')}">${txt}</span>`);
-  if (G.finalCup) add('👑 終杯宣言', '#ffd700', TRICKS.finalCup.desc);
+  if (G.finalCup) add(`👑 終杯宣言（剩 ${G.finalCup} 回合）`, '#ffd700', TRICKS.finalCup.desc);
   R.finales.forEach(f => add(`${FINALES[f].icon} ${FINALES[f].name}`, '#ff5c74'));
   R.tricks.filter(x => x !== 'finalCup').forEach(x => add(`${TRICKS[x].icon} ${TRICKS[x].name}${x === 'lock' && R.lock ? '：' + CARDS[R.lock].name : ''}`, '#ff5fa3', TRICKS[x].desc));
   if (R.bothHands) add('🙌 雙手', '#b8ff00'); if (R.puke) add('💋 嘔吐之吻', '#b8ff00'); if (R.bell) add('🔔 莊家喝 2 杯', '#b8ff00');
@@ -1151,7 +1153,7 @@ function openRulesModal() {
     h('酒局把戲的觸發') + ul(['莊家醉意 ≤ 25%：每 6 回合，10% 機率', '25%–50%：每 4 回合，50% 機率', '50%–75%：每 2 回合，80% 機率', '超過 75%：每 2 回合必定觸發兩種']) +
     h('酒局把戲') + Object.values(TRICKS).map(t => `<p><b class="text-white">${t.icon} ${t.name}</b><br>${t.desc}</p>`).join('') +
     h('終局') + ul(['<b>鎮魂曲雙重奏</b>（玩家）：手牌清空後自選補滿，莊家必定觸發一種把戲', '<b>輓歌徹夜迴響</b>（莊家，沒有終杯宣言）：觸發兩種把戲，玩家上限降低「剩餘空間」的四分之一', '<b>地獄火號哭時</b>（莊家，有終杯宣言）：觸發三種把戲，玩家上限＝當前醉意 +10 後醉意減半，莊家上限 +50，沒收兩張手牌']) +
-    h('規則書沒寫明、本站採用的判定') + ul(['把戲若會改變酒種，會重抽候補，玩家可再次確定或更改，更改費用接續計算', '惡魔的呢喃是額外的第 4 杯，莊家改從剩下 3 杯抽', '嘔吐之吻餵給莊家的酒不算玩家喝下，不會獲得對應酒詭牌', '腦霧會取消本回合已發動的把戲，但倒好的酒、已減半的醉意、已沒收的手牌與終杯宣言不變', '玩家上限改變時，終局醉意值一起改變', '每種終局一場只會發生一次', '終杯宣言已在場上時，不會再被抽到']) +
+    h('規則書沒寫明、本站採用的判定') + ul(['把戲若會改變酒種，會重抽候補，玩家可再次確定或更改，更改費用接續計算', '惡魔的呢喃是額外的第 4 杯，莊家改從剩下 3 杯抽', '嘔吐之吻餵給莊家的酒不算玩家喝下，不會獲得對應酒詭牌', '腦霧會取消本回合已發動的把戲，但倒好的酒、已減半的醉意、已沒收的手牌與終杯宣言不變', '玩家上限改變時，終局醉意值一起改變', '每種終局一場只會發生一次', '終杯宣言從發動當回合起算 3 回合，第 3 回合結算後上限的 +10 一併取消；生效期間不會再被抽到，結束後可以再次出現', '地獄火號哭時給莊家的上限 +50 不會隨終杯宣言結束而消失']) +
     h('喝酒安全') + ul(['濃度是遊戲分數，不是酒精度數。每杯倒一小口（約 10 ml）就好', '隨時可以換成水或無酒精飲料，分數照算', '喝完不開車。有人叫不醒、呼吸變慢或嘴唇發紫：讓他側躺、不要離開，立刻打 119']);
   $('rules-modal').classList.remove('hidden');
 }
