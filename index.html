@@ -486,6 +486,8 @@ const TRICK_ODDS = {
 };
 /* 這幾種把戲任兩種不可同時出現 */
 const EXCLUSIVE = ['double', 'triple', 'sober', 'whisper', 'heavenHell'];
+/* 地獄火號哭時期間可以連續回合出現的把戲 */
+const HELL_REPEAT = ['double', 'triple', 'arrogance', 'hellTax'];
 const DUP_CARDS = ['bothHands', 'inspect', 'chaosBell'];   // 可能加倍獲得的牌
 const HAND_LIMIT = 7;
 const HELL_ROUNDS = 3, HELL_CAP = 50;   // 地獄火號哭時：持續回合數（含進入當回合）與莊家上限加成；g.hellfire 存剩餘回合
@@ -680,7 +682,7 @@ const E = {
     }
     if (E.has(g, 'whisper')) g.R.pool.push('whisper');
   },
-  cost(g, base, isCard) { return base * E.mult(g) * (!isCard && E.has(g, 'hellTax') ? 2 : 1); },
+  cost(g, base) { return base * E.mult(g) * (E.has(g, 'hellTax') ? 2 : 1); },
   rerollCost(g) { const n = g.R.rerolls; return n === 0 ? 0 : E.cost(g, 30 * Math.pow(2, n - 1)); },
   reroll(g) {
     const c = E.rerollCost(g);
@@ -699,10 +701,16 @@ const E = {
 
   /* ---------- 酒局把戲 ---------- */
   availTricks(g) { return Object.keys(TRICKS).filter(t => !(t === 'finalCup' && (g.finalCup || g.hellfire))); },
+  /** 兩種把戲是否不可同時出現 */
+  clash(g, a, b) {
+    const is = (x, y) => (a === x && b === y) || (a === y && b === x);
+    if (is('heavenHell', 'arrogance')) return true;
+    if (g.hellfire && is('double', 'triple')) return false;
+    return EXCLUSIVE.includes(a) && EXCLUSIVE.includes(b);
+  },
   /** 依機率表抽一種把戲：不與 others 互斥、不重複、不是上一回合出現過的 */
   rollTrick(g, others, ban) {
-    const ex = others.some(t => EXCLUSIVE.includes(t));
-    const ok = E.availTricks(g).filter(t => t !== ban && !others.includes(t) && !g.lastTricks.includes(t) && !(ex && EXCLUSIVE.includes(t)));
+    const ok = E.availTricks(g).filter(t => t !== ban && !others.includes(t) && (!g.lastTricks.includes(t) || (g.hellfire && HELL_REPEAT.includes(t))) && !others.some(o => E.clash(g, o, t)));
     const band = E.band(g);
     return E.weighted(ok, t => TRICK_ODDS[t][band]);
   },
@@ -735,7 +743,7 @@ const E = {
   toPour(g) { g.R.cups = E.shuffle(g.R.pool).map(d => ({ d, bless: 0, shown: false })); g.phase = 'pour'; },
 
   /* ---------- 手牌 ---------- */
-  cardCost(g) { return E.has(g, 'hellTax') ? E.cost(g, 100, true) : 0; },
+  cardCost(g) { return E.has(g, 'hellTax') ? 100 : 0; },
   cardError(g, id) {
     const R = g.R;
     if (g.phase !== 'cards') return '現在不是使用手牌的階段。';
@@ -1259,9 +1267,9 @@ function openRulesModal() {
     h('酒局把戲的觸發') + ul(['莊家醉意 ≤ 25%：每 6 回合，10% 機率', '25%–50%：每 4 回合，50% 機率', '50%–75%：每 2 回合，80% 機率', '超過 75%：每 2 回合必定觸發兩種']) +
     h('酒瓶候補的機率') + '<p>一杯一杯抽。每抽一杯，下一杯的機率依「莊家醉意」和「候補已有幾杯濃度 1」而變。</p>' +
     oddsTable(['莊家醉意', '已有濃度 1', '濃度 1', '濃度 5', '濃度 9'], POOL_ODDS.flatMap((b, i) => b.map((o, k) => [BANDS[i], k + ' 杯', ...o.map(x => x + '%')]))) +
-    ul(['同一濃度有兩款酒時，各一半機率；同一款最多 2 杯', '莊家醉意未達上限一半時，至少有一杯濃度 1', '醒酒水：每杯 33.3% 是水，至少 1 杯、最多 2 杯', '天天天國地獄國：水和濃度 9 各保底一杯，第三杯各 50%。與戰慄的狂妄同時出現時，以這條為準', '自訂濃度時，1–2 算濃度 1，3–6 算濃度 5，7 以上算濃度 9']) +
+    ul(['同一濃度有兩款酒時，各一半機率；同一款最多 2 杯', '莊家醉意未達上限一半時，至少有一杯濃度 1', '醒酒水：每杯 33.3% 是水，至少 1 杯、最多 2 杯', '天天天國地獄國：水和濃度 9 各保底一杯，第三杯各 50%', '自訂濃度時，1–2 算濃度 1，3–6 算濃度 5，7 以上算濃度 9']) +
     h('酒局把戲的機率') + oddsTable(['把戲', ...BANDS], Object.keys(TRICKS).map(t => [TRICKS[t].name, ...TRICK_ODDS[t].map(x => x + '%')])) +
-    ul([EXCLUSIVE.map(t => TRICKS[t].name).join('、') + '：任兩種不會同時出現', '同一種把戲不會連續兩回合出現', '被排除的把戲，機率按比例分給其他把戲。能抽的不夠時，才會抽到 0% 的把戲']) +
+    ul([EXCLUSIVE.map(t => TRICKS[t].name).join('、') + '：任兩種不會同時出現', '天天天國地獄國與戰慄的狂妄也不會同時出現', '地獄萬稅可以和任何把戲同時出現，手牌固定每張 100 金幣，不受雙倍、三倍影響', '同一種把戲不會連續兩回合出現', '地獄火號哭時期間例外：雙倍歡樂和三倍狂歡可以同時出現（合計 6 倍）；' + HELL_REPEAT.map(t => TRICKS[t].name).join('、') + '可以連續出現', '被排除的把戲，機率按比例分給其他把戲。能抽的不夠時，才會抽到 0% 的把戲']) +
     h('酒局把戲') + Object.values(TRICKS).map(t => `<p><b class="text-white">${t.icon} ${t.name}</b><br>${t.desc}</p>`).join('') +
     h('終局') + ul(['<b>鎮魂曲雙重奏</b>（玩家）：手牌清空後自選補滿，莊家必定觸發一種把戲', '<b>輓歌徹夜迴響</b>（莊家，沒有最後億杯）：觸發兩種把戲，玩家上限降低「剩餘空間」的四分之一', '<b>地獄火號哭時</b>（莊家，有最後億杯）：玩家上限＝當前醉意 +10 後醉意減半，沒收兩張手牌。持續 3 回合（含進入當回合）：莊家上限 +50，每回合必定觸發三種把戲（不含最後億杯），玩家每回合隨機丟棄一張手牌，並因「空腹」每回合醉意額外 +1']) +
     h('規則書沒寫明、本站採用的判定') + ul(['把戲若會改變酒種，會重抽候補，玩家可再次確定或更改，更改費用接續計算', '惡魔的呢喃是額外的第 4 杯，莊家改從剩下 3 杯抽', '嘔吐之吻餵給莊家的酒不算玩家喝下，不會獲得對應酒詭牌', '腦霧會取消本回合已發動的把戲，但倒好的酒、已減半的醉意、已沒收的手牌與最後億杯不變', '玩家上限改變時，終局醉意值一起改變', '每種終局一場只會發生一次', '水喝下醉意 −3，最低降到 0。雙倍、三倍與惡魔的祝福也會放大水的效果；莊家在顛倒是非時喝水，醉意反而 +3', '最後億杯從發動當回合起算 3 回合，第 3 回合結算後上限的 +10 一併取消；生效期間不會再被抽到，結束後可以再次出現', '地獄火號哭時的第一回合，除了沒收兩張，也會再隨機丟棄一張', '空腹的 +1 不受雙倍、三倍影響，喝水或用嘔吐之吻時照樣計算', '地獄火號哭時在第 3 回合結算後結束，+50 收回。此時莊家醉意若超過上限，超出多少就從上限往下扣多少（例：上限 135、醉意 160，醉意變為 110）']) +
