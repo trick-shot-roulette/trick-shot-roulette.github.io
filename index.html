@@ -536,7 +536,7 @@ const CARDS = {
   brainFog: { name: '腦霧', icon: '🌫️', conc: 9, req: 52, drink: '威士忌', desc: '把戲失效，莊家喝哪杯由你決定，並限時自由調整雙方醉意。' }
 };
 const TRICKS = {
-  finalCup: { name: '最後億杯', icon: '👑', desc: '持續 3 回合，莊家上限 +10。結算時醉意落在終局值到上限之間，就降回終局值 −10。' },
+  finalCup: { name: '最後億杯', icon: '👑', desc: '持續 3 回合，莊家上限 +10。再次發動時重新計算 3 回合，不疊加。結算時醉意落在終局值到上限之間，就降回終局值 −10。' },
   double: { name: '雙倍歡樂', icon: '✌️', desc: '金幣收支與濃度 2 倍，下次把戲的進度也 2 倍。' },
   triple: { name: '三倍狂歡', icon: '🎉', desc: '金幣收支與濃度 3 倍，下回合必定有把戲。' },
   sober: { name: '醒酒水', icon: '💧', desc: '候補必有水（喝下醉意 −3）。' },
@@ -825,7 +825,7 @@ const E = {
   },
 
   /* ---------- 酒局把戲 ---------- */
-  availTricks(g) { return Object.keys(TRICKS).filter(t => !(t === 'finalCup' && (g.finalCup || g.hellfire))); },
+  availTricks(g) { return Object.keys(TRICKS).filter(t => !(t === 'finalCup' && g.hellfire)); },
   /** 把戲一個一個抽。抽到三倍狂歡時，另外獨立判定雙倍歡樂是否一起出現（6 倍） */
   drawTricks(g) {
     const R = g.R, o = R.offered = [];
@@ -875,7 +875,7 @@ const E = {
   acceptTricks(g) {
     const R = g.R;
     R.tricks = R.offered.slice(); R.appeared = R.offered.slice(); R.trickDone = true;
-    if (E.has(g, 'finalCup')) { g.finalCup = FINAL_CUP_ROUNDS; g.D.cap += 10; R.notes.push(`👑 莊家進入「最後億杯」狀態，持續 ${FINAL_CUP_ROUNDS} 回合。`); }
+    if (E.has(g, 'finalCup')) { const again = !!g.finalCup; if (!again) g.D.cap += 10; g.finalCup = FINAL_CUP_ROUNDS; R.notes.push(again ? `👑 「最後億杯」重新計算，從現在起 ${FINAL_CUP_ROUNDS} 回合。` : `👑 莊家進入「最後億杯」狀態，持續 ${FINAL_CUP_ROUNDS} 回合。`); }   // 再次發動：回合數覆蓋、上限不疊加
     if (E.has(g, 'triple')) g.forceTrick = true;
     if (E.has(g, 'whisper')) { g.D.cur = Math.floor(g.D.cur / 2); R.whisper = g.D.cur; R.notes.push(`🩸 莊家醉意值減半為 ${g.D.cur}。`); }
     if (E.has(g, 'hangover')) {
