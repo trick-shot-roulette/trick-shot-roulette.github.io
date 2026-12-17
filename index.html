@@ -2029,7 +2029,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeRules
 
 /* ===== 連線對飲：規則引擎（沒有惡魔；房主的手機負責計算） ===== */
 const DUO = {
-  CAP: 32, MAX: 18, WATER: -2, SPIRIT: 5, HAND: 5, TUG: 5000, HALF: 0.33, PEEK2: 0.5,
+  CAP: 33, MAX: 18, WATER: -2, SPIRIT: 5, HAND: 5, TUG: 5000, HALF: 0.33, PEEK2: 0.5, PEEK1: 0.33,
   ODDS: [['water', 8], [1, 48], [3, 26], [5, 18]],   // 每一杯的機率 %：水、濃度 1、3、5
   CARDS: {   // 濃度、使用條件（醉意）、說明；名稱和圖示沿用原本的酒詭牌
     inspect: { conc: 1, req: 0, aim: true, desc: '偷看一杯酒，50% 再多看另一杯。只有你看得到。' },
@@ -2037,8 +2037,8 @@ const DUO = {
     heavenCard: { conc: 1, req: 0, aim: true, desc: '選一杯轉轉盤：白色變成水，紅色變成生命之水（濃度 5）。對方只知道那杯被動過手腳。' },
     demonBlessing: { conc: 3, req: 0, aim: true, desc: '選一杯，濃度 ×2（最多 18），並讓你看到內容。對方只知道那杯被動過手腳。' },
     chaosBell: { conc: 3, req: 0, desc: '用完牌後和對方拔河，贏了對方就要喝 2 杯，輸了沒有效果。兩個人都用時，輸的人喝 2 杯。牌都會消耗。' },
-    pukeKiss: { conc: 5, req: 16, desc: '你這回合選的酒，全部由對方喝掉。' },
-    brainFog: { conc: 5, req: 16, desc: '對方這回合喝哪杯，由你決定。' }
+    pukeKiss: { conc: 5, req: 14, desc: '你這回合選的酒，全部由對方喝掉。' },
+    brainFog: { conc: 5, req: 20, desc: '對方這回合喝哪杯，由你決定。' }
   }
 };
 const Duo = {
@@ -2065,7 +2065,8 @@ const Duo = {
     S.round++; S.gain = [[], []]; S.lost = [[], []];
     const give = (p, c) => { if (S.hand[p].length < DUO.HAND) { S.hand[p].push(c); S.gain[p].push(c); } else S.lost[p].push(c); };
     if (S.res) S.res.forEach((r, p) => r.cards.forEach(c => give(p, c)));
-    give(0, 'inspect'); give(1, 'inspect');   // 每回合固定一張查驗
+    if (Duo.rnd() < DUO.PEEK1) give(S.first, 'inspect');   // 先手有機率拿到查驗，後手必定拿到
+    give(1 - S.first, 'inspect');
     let cs; do cs = [Duo.roll(), Duo.roll(), Duo.roll()]; while (cs.filter(c => c === 'water').length > 1);
     S.list = cs.slice().sort((a, b) => Duo.conc({ card: a, mul: 1 }) - Duo.conc({ card: b, mul: 1 }));   // 公開有哪些酒，位置要猜
     S.cups = cs.map(card => ({ card, mul: 1, known: [null, null], tam: [false, false], owner: -1 }));
@@ -2282,7 +2283,7 @@ function duoLobby(code) {
     ${duoPrep()}<details class="sec"><summary>玩法</summary>${duoRules()}</details>`;
 }
 const duoPrep = () => `<div class="duo-prep"><b>各自準備</b><br>水，加上淡（濃度 1）、中等（3）、烈（5）三種酒。種類不夠就用同一種，也可以全部用無酒精飲料。每杯約 10 ml，可以同時開通話比較好玩。<br>未滿 18 歲請勿飲酒，喝完不開車。</div>`;
-const duoRules = () => `<ul class="list-disc pl-5 space-y-1 text-sm text-gray-200 pb-3">${['每回合出現三杯酒，不能更換。內容公開，但不知道哪杯是哪杯', `每杯的機率：${DUO.ODDS.map(([k, p]) => `${k === 'water' ? '水' : `濃度 ${k}`} ${p}%`).join('、')}`, '先手用牌 → 後手用牌 → 先手選杯 → 後手選杯，張數不限，每回合交換先後手', `各自倒出選到的酒，乾杯後醉意增加；水會減 ${-DUO.WATER}`, `喝到的酒給你對應的牌，另外每回合固定一張查驗。手牌最多 ${DUO.HAND} 張，滿了就不再拿`, `醉意超過 ${DUO.CAP} 就輸，兩人同時超過則平手`].map(x => `<li>${x}</li>`).join('')}</ul>
+const duoRules = () => `<ul class="list-disc pl-5 space-y-1 text-sm text-gray-200 pb-3">${['每回合出現三杯酒，不能更換。內容公開，但不知道哪杯是哪杯', `每杯的機率：${DUO.ODDS.map(([k, p]) => `${k === 'water' ? '水' : `濃度 ${k}`} ${p}%`).join('、')}`, '先手用牌 → 後手用牌 → 先手選杯 → 後手選杯，張數不限，每回合交換先後手', `各自倒出選到的酒，乾杯後醉意增加；水會減 ${-DUO.WATER}`, `喝到的酒給你對應的牌，另外每回合後手必得一張查驗，先手 ${Math.round(DUO.PEEK1 * 100)}% 機率得到。手牌最多 ${DUO.HAND} 張，滿了就不再拿`, `醉意超過 ${DUO.CAP} 就輸，兩人同時超過則平手`].map(x => `<li>${x}</li>`).join('')}</ul>
   <div class="space-y-2 text-sm text-gray-200 pb-3">${Object.entries(DUO.CARDS).map(([k, c]) => `<p><b class="text-white">${CARDS[k].icon} ${CARDS[k].name}</b><span class="text-gray-400">｜${esc(duoDrink(k))} 濃度 ${c.conc}${c.req ? `｜醉意 ≥${c.req}` : ''}</span><br>${c.desc}</p>`).join('')}</div>`;
 function duoGetName() { const n = $('duo-name').value.trim().slice(0, 10); if (!n) { toast('先填你的名字'); $('duo-name').focus(); return ''; } store.set('tsr-duo-name', n); return n; }
 const duoId = () => Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
