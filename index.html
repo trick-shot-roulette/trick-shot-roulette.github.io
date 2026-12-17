@@ -226,10 +226,10 @@
       body.playing .mini .hand-card > :not(:first-child) { display: none; }
     }
     .field { display: block; width: 100%; margin-top: 4px; padding: 10px; border-radius: 10px; background: #0d0710; border: 1px solid rgba(255,255,255,.18); color: #fff; font-size: 16px; }
-    #qte-dial { position: relative; width: min(78vw, 300px); aspect-ratio: 1; margin: 0 auto; padding: 14px; border-radius: 50%; background: conic-gradient(#8a6420,#f4d98a,#8a6420,#f4d98a,#8a6420,#f4d98a,#8a6420); box-shadow: 0 0 0 3px #2a1a08, 0 0 45px rgba(255,200,90,.35); }
-    #qte-face { width: 100%; height: 100%; border-radius: 50%; box-shadow: 0 0 0 3px #2a1a08, inset 0 0 22px rgba(0,0,0,.5); }
-    #qte-pin { position: absolute; left: 50%; bottom: 50%; width: 8px; height: 39%; margin-left: -4px; transform-origin: 50% 100%; background: #14100c; border: 1.5px solid #f4d98a; clip-path: polygon(50% 0, 100% 14%, 100% 100%, 0 100%, 0 14%); }
-    #qte-hub { position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; background: radial-gradient(circle at 35% 30%,#fff0bd,#c79a3a 45%,#5d3f10); box-shadow: 0 2px 8px rgba(0,0,0,.6); }
+    #qte-dial, .qd-dial { position: relative; width: min(78vw, 300px); aspect-ratio: 1; margin: 0 auto; padding: 14px; border-radius: 50%; background: conic-gradient(#8a6420,#f4d98a,#8a6420,#f4d98a,#8a6420,#f4d98a,#8a6420); box-shadow: 0 0 0 3px #2a1a08, 0 0 45px rgba(255,200,90,.35); }
+    #qte-face, .qd-face { width: 100%; height: 100%; border-radius: 50%; box-shadow: 0 0 0 3px #2a1a08, inset 0 0 22px rgba(0,0,0,.5); }
+    #qte-pin, .qd-pin { position: absolute; left: 50%; bottom: 50%; width: 8px; height: 39%; margin-left: -4px; transform-origin: 50% 100%; background: #14100c; border: 1.5px solid #f4d98a; clip-path: polygon(50% 0, 100% 14%, 100% 100%, 0 100%, 0 14%); }
+    #qte-hub, .qd-hub { position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; background: radial-gradient(circle at 35% 30%,#fff0bd,#c79a3a 45%,#5d3f10); box-shadow: 0 2px 8px rgba(0,0,0,.6); }
     #qte-btn { min-width: 200px; min-height: 72px; font-size: 24px; touch-action: manipulation; }
     #qte-btn:disabled { opacity: .4; }
     .banlist { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
@@ -261,6 +261,42 @@
     .hand-card { flex: 1 1 0; min-width: 27px; max-width: 60px; height: 158px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0 7px; border-radius: 10px; background: linear-gradient(180deg,#211028,#120816); border: 1px solid rgba(184,255,0,.3); }
     .hand-card.hand-on { border-color: #b8ff00; box-shadow: 0 0 14px rgba(184,255,0,.35); }
     .bf-adjust-btn:disabled { opacity: .4; }
+    #duo { position: fixed; inset: 0; z-index: 45; background: linear-gradient(180deg,#09050c,#160814 50%,#09050c); overflow-y: auto; }
+    #duo.hidden, #duo-over.hidden { display: none; }
+    #duo-body { max-width: 560px; min-height: 100%; margin: 0 auto; padding: 8px 12px calc(10px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
+    #duo-over { position: fixed; inset: 0; z-index: 48; background: rgba(0,0,0,.93); display: flex; align-items: center; justify-content: center; padding: 16px; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+    .duo-sheet { width: 100%; max-width: 520px; max-height: 86vh; overflow-y: auto; padding: 14px 16px; border-radius: 18px; background: #170914; border: 1px solid rgba(255,42,133,.5); }
+    .duo-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; color: #fff; font-size: 17px; }
+    .duo-top button { padding: 7px 12px; border-radius: 11px; font-size: 13px; font-weight: 700; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15); }
+    #duo-conn { font-size: 12px; font-weight: 700; }
+    .duo-p { font-size: 14px; line-height: 1.55; color: #d9ccd5; }
+    .duo-h { font-size: 20px; line-height: 1.3; font-weight: 900; color: #fff; }
+    .duo-or { text-align: center; font-size: 13px; color: #a99aa5; margin: 8px 0 0; }
+    .duo-code { font-size: 46px; font-weight: 900; letter-spacing: 8px; padding-left: 8px; color: #b8ff00; }
+    .duo-prep { font-size: 13px; line-height: 1.6; color: #eadfe6; padding: 9px 12px; border-radius: 12px; border: 1px solid rgba(255,215,0,.3); background: rgba(255,215,0,.05); }
+    .duo-bars, .duo-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .duo-me { min-width: 0; padding: 8px 10px; border-radius: 13px; border: 1px solid rgba(184,255,0,.5); background: rgba(184,255,0,.06); color: #fff; }
+    .duo-me.opp { border-color: rgba(255,42,133,.6); background: rgba(255,42,133,.08); }
+    .duo-me > div { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; font-size: 13px; }
+    .duo-me > div > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .duo-me > div > span { white-space: nowrap; color: #b9a9b4; } .duo-me strong { font-size: 21px; color: #fff; }
+    .duo-me i { display: block; height: 7px; margin: 4px 0; border-radius: 9px; background: rgba(0,0,0,.5); overflow: hidden; } .duo-me u { display: block; height: 100%; background: #b8ff00; transition: width .5s; } .duo-me.opp u { background: #ff2a85; }
+    .duo-me small { font-size: 11.5px; color: #cfc3cb; }
+    .duo-main { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 11px 12px; border-radius: 16px; border: 1px solid rgba(255,42,133,.4); background: rgba(20,10,22,.9); }
+    .duo-main > .actions { margin-top: auto; }
+    .duo-list { font-size: 13px; color: #cfc3cb; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; } .duo-list span { padding: 3px 8px; border-radius: 9px; background: rgba(255,255,255,.08); color: #fff; } .duo-list b { color: #ffd700; }
+    .duo-cups { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; margin-top: 6px; } .duo-cups .cup { min-height: 116px; padding: 12px 4px 8px; font-size: 14px; }
+    .duo-tam { font-size: 11px; font-weight: 900; color: #ff85b8; }
+    .duo-card { padding: 10px 12px; border-radius: 13px; border: 1px solid #b8ff00; background: rgba(0,0,0,.5); color: #fff; font-size: 14px; line-height: 1.5; } .duo-card .actions { margin-top: 8px; }
+    .duo-res { padding: 9px 10px; border-radius: 13px; border: 1px solid rgba(184,255,0,.5); background: rgba(0,0,0,.4); color: #fff; font-size: 15px; line-height: 1.5; } .duo-res.opp { border-color: rgba(255,42,133,.6); } .duo-res > b { font-size: 13px; color: #b8ff00; } .duo-res.opp > b { color: #ff85b8; } .duo-res div b { color: #ffd700; } .duo-res small { display: block; font-size: 12px; color: #cfc3cb; } .duo-res em { display: block; font-style: normal; font-size: 13px; color: #cfc3cb; margin-top: 3px; }
+    .duo-hand { padding: 7px 9px; border-radius: 14px; border: 1px solid rgba(255,255,255,.14); background: rgba(0,0,0,.4); font-size: 12px; color: #cfc3cb; } .duo-hand .hand-card { height: 122px; min-width: 38px; margin-top: 5px; } .duo-hand .hand-card .nm { font-size: 14px; letter-spacing: 0; white-space: nowrap; }
+    .duo-emo { display: flex; justify-content: space-between; } .duo-emo button { font-size: 25px; width: 48px; height: 42px; } .duo-emo button:active { transform: scale(1.35); }
+    .duo-fly { position: fixed; bottom: 60px; font-size: 48px; z-index: 47; pointer-events: none; animation: duoFly 1.9s ease-out forwards; }
+    @keyframes duoFly { to { transform: translateY(-62vh) scale(1.4); opacity: 0; } }
+    .duo-tugn { display: flex; justify-content: space-between; max-width: 420px; margin: 18px auto 5px; font-weight: 900; color: #b8ff00; } .duo-tugn span + span { color: #ff85b8; }
+    .duo-tug { position: relative; max-width: 420px; height: 34px; margin: 0 auto; border-radius: 99px; background: linear-gradient(90deg,rgba(184,255,0,.45) 50%,rgba(255,42,133,.5) 50%); border: 2px solid rgba(255,255,255,.4); }
+    .duo-tug i { position: absolute; top: -9px; bottom: -9px; left: 50%; width: 10px; margin-left: -5px; border-radius: 9px; background: #fff; box-shadow: 0 0 14px #fff; transition: left .1s linear; }
+    .duo-tugbtn { width: min(72vw,260px); height: min(72vw,260px); border-radius: 50%; font-size: 44px; font-weight: 900; color: #000; background: radial-gradient(circle at 35% 30%,#e8ff9c,#b8ff00 55%,#7fb300); touch-action: manipulation; } .duo-tugbtn:active { transform: scale(.95); } .duo-tugbtn:disabled { opacity: .4; font-size: 28px; }
+    .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; } .modes button { padding: 11px 10px; border-radius: 14px; text-align: left; border: 1px solid rgba(0,240,255,.5); background: rgba(0,240,255,.09); } .modes button + button { border-color: rgba(184,255,0,.5); background: rgba(184,255,0,.09); } .modes b { display: block; color: #fff; font-size: 17px; } .modes span { font-size: 13px; color: #dcd0d8; } .modes button:active { transform: scale(.97); }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
   </style>
 </head>
@@ -339,9 +375,9 @@
           </button>
         </div>
 
-        <div class="rounded-2xl border border-[#00f0ff]/40 bg-[#00f0ff]/5 p-3 mb-3 flex items-center gap-3">
-          <div class="flex-1"><div class="font-black text-white text-lg leading-tight">🤖 線上模式</div><p class="text-sm text-gray-200 leading-relaxed mt-0.5">沒有酒也能玩，電腦當惡魔。</p></div>
-          <button onclick="startGame(true)" class="px-4 py-3 rounded-xl bg-[#00d9e8] text-black font-black transition active:scale-95">對電腦惡魔開始</button>
+        <div class="modes">
+          <button onclick="startGame(true)"><b>🤖 線上模式</b><span>對電腦惡魔，不用酒</span></button>
+          <button onclick="openDuo()"><b>📱 連線對飲</b><span>兩支手機，和朋友輕鬆喝</span></button>
         </div>
 
         <div id="setup-drinks-grid">
@@ -553,6 +589,9 @@
   </div>
 
   <!-- ==================== 全域通知 Toast ==================== -->
+  <!-- 連線對飲 -->
+  <section id="duo" class="hidden" aria-label="連線對飲"><div id="duo-body"></div></section>
+  <div id="duo-over" class="hidden" role="dialog" aria-modal="true"></div>
   <div id="toast-container" class="fixed top-4 inset-x-4 z-50 flex flex-col items-center gap-2 pointer-events-none" role="status" aria-live="polite"></div>
 
   <script>
@@ -617,7 +656,6 @@ const REROLL = { normal: [1, 30, 0], rich: [2, 40, 0], hell: [1, 80, 0] };
 const CHANGE = { normal: [80, 80], rich: [150, 75], hell: [210, 140] };
 /* 抽到三倍狂歡時，雙倍歡樂一起出現的獨立機率 */
 const SIX_ODDS = { normal: 0.01, hell: 0.05 };
-const DUP_CARDS = ['bothHands', 'inspect', 'chaosBell'];   // 可能加倍獲得的牌
 const HAND_LIMIT = 7, REQUIEM_HAND = 3, CALM_ROUNDS = 3;   // 手牌上限；鎮魂曲可加選的張數、喝酒醉意減半的回合數（g.calm 存剩餘回合）
 const PUKE_TWO = 0.35;   // 用過嘔吐之吻的下回合，查驗變成兩張的機率
 const HELL_ROUNDS = 3, HELL_CAP = 50;   // 地獄火號哭時：持續回合數（含進入當回合）與惡魔上限加成；g.hellfire 存剩餘回合
@@ -655,8 +693,8 @@ const KEPT_CONC = [[0.5, () => -2], [0.9, c => c], [1, c => c + 1]], SEAL_ROUNDS
 const SODA = [[0.5, -3, -1], [0.9, 1, 3], [1, 0, 0]], SODA_INSPECT = 0.75, SODA_CAP = 5;   // SODA_CAP：被把戲放大後的濃度上下限（±）
 /* 自焚：總濃度減少三分之一的機率、惡魔增加的醉意 */
 const BURN_CUT = 0.5, BURN_DEALER = 3;
-/* 同級酒之間的抽取權重（對應的牌）；額外查驗機率 [惡魔醉意 ≤50%, >50%] */
-const DRINK_W = { inspect: 4, bothHands: 1, heavenCard: 1, immolate: 1, headrush: 1 }, INSPECT_GAIN = [0.5, 0.7];
+/* 同級酒之間的抽取權重（對應的牌） */
+const DRINK_W = { inspect: 1, bothHands: 1, heavenCard: 1, immolate: 1, headrush: 1 };
 /* 可調整的平衡參數 */
 const TUNE = { hellCoins: 200, shuffle: 0.1, fogFail: 0.33, hellVoid: 0.2, wildFinale: 0.25, hellDiscard: 0.5 };   // 地獄火：進入時加的金幣、每回合亂洗手牌、腦霧擋不住把戲、惡魔的體液沒有效果；終局期間抽到放蕩不羈；地獄火每回合被棄一張牌
 const FINAL_CUP_ROUNDS = 3;   // 最後億杯持續回合數（含發動當回合）；g.finalCup 存剩餘回合
@@ -762,15 +800,7 @@ const E = {
         const used = prev.playerPicks.concat(prev.dealerPicks);
         gain(prev.cups.map((_, i) => i).filter(i => !used.includes(i) && i !== prev.reserved), '撿到沒人喝的');
         gain(prev.dealerPicks, '偷學惡魔喝的');
-        let gotInspect = false;
-        const hell = g.hellfire || g.pending.includes('hellfire');
-        // 地獄火期間固定一張查驗
-        if (hell) { gotInspect = true; g.hand.push('inspect'); R.notes.push('🍀 地獄火期間固定獲得一張「查驗」。'); }
-        else if (prev.bothHands) R.notes.push('🙌 上回合使用了雙手，本回合不會額外獲得「查驗」。');
-        else if (E.rnd() < INSPECT_GAIN[E.ratio(g) > 0.5 ? 1 : 0]) { gotInspect = true; g.hand.push('inspect'); R.notes.push('🍀 額外獲得一張「查驗」。'); }
-        // 惡魔醉意過半、又沒拿到每回合的查驗：自己喝到的低階牌有機會加倍（每回合最多一次）
-        const dup = prev.playerPicks.map(i => prev.drunk[i].card).filter(c => DUP_CARDS.includes(c));
-        if (!gotInspect && dup.length && E.ratio(g) > 0.5 && E.rnd() < 0.2) { const c = E.pick(dup); g.hand.push(c); R.notes.push(`✨ 好酒成雙：再獲得一張「${CARDS[c].name}」。`); }
+        g.hand.push('inspect'); R.notes.push('🍀 每回合固定獲得一張「查驗」。');
       }
     }
     if (prev && prev.rush) {   // 腦門沖擊
@@ -906,7 +936,7 @@ const E = {
     for (let i = 0; i < items.length; i++) { r -= ws[i]; if (r < 0) return items[i]; }
     return items[ws.reduce((k, x, i) => x > 0 ? i : k, 0)];
   },
-  /** 同級酒之間抽一款：查驗的酒比雙手的酒常見 */
+  /** 同級酒之間抽一款：機率相同 */
   pickDrink(list) { return E.weighted(list, d => DRINK_W[d.card] || 1.5); },
   /** 濃度分級：自訂濃度時 1–2 算淡、3–6 算中、7 以上算烈 */
   level(d) { return d.conc <= 2 ? 0 : d.conc <= 6 ? 1 : 2; },
@@ -1424,7 +1454,7 @@ const STATUS = {
   requiem: `玩家醉意降到上限 −5，保留手牌，再自選最多 ${REQUIEM_HAND} 張，每種一張。`,
   calm: '玩家喝酒增加的醉意減半，不足 1 捨去。宿醉、空腹的額外醉意不減。',
   lament: '惡魔醉意降到上限 −30，玩家醉意上限降低（剩餘空間少四分之一）。',
-  hellfire: () => [`惡魔上限 +${HELL_CAP}，每回合 ${FINALES.hellfire.tricks} 種把戲。`, `玩家每回合固定獲得一張查驗，${Math.round(TUNE.hellDiscard * 100)}% 機率隨機丟一張牌，手牌有 ${Math.round(TUNE.shuffle * 100)}% 機率被亂洗。`, `腦霧有 ${Math.round(TUNE.fogFail * 100)}% 機率擋不住把戲，惡魔的體液有 ${Math.round(TUNE.hellVoid * 100)}% 機率沒有效果。`, `存活獎勵 ${HELL_REWARD} 金幣，撐過最後一回合拿 ${HELL_CLEAR}。`],
+  hellfire: () => [`惡魔上限 +${HELL_CAP}，每回合 ${FINALES.hellfire.tricks} 種把戲。`, `玩家每回合 ${Math.round(TUNE.hellDiscard * 100)}% 機率隨機丟一張牌，手牌有 ${Math.round(TUNE.shuffle * 100)}% 機率被亂洗。`, `腦霧有 ${Math.round(TUNE.fogFail * 100)}% 機率擋不住把戲，惡魔的體液有 ${Math.round(TUNE.hellVoid * 100)}% 機率沒有效果。`, `存活獎勵 ${HELL_REWARD} 金幣，撐過最後一回合拿 ${HELL_CLEAR}。`],
   hungry: '玩家每回合醉意額外 +1。',
   bothHands: '玩家這回合喝 2 杯，33% 機率總濃度減半。',
   pukeKiss: () => { const d = DODGE[E.band(G)]; return '玩家選的酒會餵給惡魔。' + (d ? `惡魔有 ${d.p * 100}% 機率閃避。` : ''); },
@@ -1504,7 +1534,7 @@ const STAGES = {
     const txt = {
       requiem: `玩家醉意降到上限 −5。保留手牌，再自選最多 ${REQUIEM_HAND} 張。接下來 ${CALM_ROUNDS} 回合，玩家喝酒增加的醉意減半。惡魔觸發一種把戲。`,
       lament: '惡魔醉意降到上限 −30，觸發兩種把戲。玩家上限降低。',
-      hellfire: '玩家醉意減半、上限重設、沒收兩張牌。接下來 3 回合：惡魔上限 +50、每回合三種把戲；玩家每回合固定拿一張查驗、50% 丟一張牌、醉意額外 +1，手牌有 10% 機率被亂洗。'
+      hellfire: '玩家醉意減半、上限重設、沒收兩張牌。接下來 3 回合：惡魔上限 +50、每回合三種把戲；玩家每回合 50% 丟一張牌、醉意額外 +1，手牌有 10% 機率被亂洗。'
     };
     return stageHTML('雙方', '終局', '', G.R.finales.map(f => `<div class="rounded-2xl border border-[#ff1e42]/50 bg-[#ff1e42]/10 p-4 mb-3 text-center">
       <div class="text-4xl">${FINALES[f].icon}</div><div class="font-gothic text-2xl font-black neon-text-red mt-1">${FINALES[f].name}</div><p class="text-sm text-gray-200 mt-2 leading-relaxed">${txt[f]}</p></div>`).join('') + notesHTML(),
@@ -1976,11 +2006,11 @@ function openRulesModal() {
       oddsTable(['玩家離終局值', '鎮魂曲'], oddsRows('requiem')) +
       oddsTable(['惡魔離終局值', '輓歌', '地獄火'], oddsRows('lament').map(r => [r[0], r[1], oddsRows('hellfire').find(x => x[0] === r[0])[1]]).concat([`超過上限 ${BUST_NEAR} 以內`, `超過上限多於 ${BUST_NEAR}`].map((t, i) => ['第一次爆表，' + t, BUST_ODDS.lament[i] + '%', BUST_ODDS.hellfire[i] + '%']))) +
       ul(['惡魔醉意到終局值 −30 以上，每回合結算都會判定', '最後億杯期間是地獄火，其他時候是輓歌。最後億杯的上限是終局值 +10，在這之間還不算爆表，但必定進地獄火', '惡魔第一次爆表時照表判定，沒進終局就輸；那種終局已經發生過，或是第二次爆表，也直接輸']) +
-      ul([`<b>地獄火號哭時</b>（惡魔）：進入時惡魔醉意最多算 ${BASE_CAP.D + HELL_ENTER}；玩家上限＝醉意 +10，醉意減半，沒收兩張牌，金幣 +200`, '地獄火 3 回合：惡魔上限 +50、每回合三種把戲；玩家每回合固定拿一張查驗、50% 丟一張牌、醉意額外 +1，手牌 10% 被亂洗', '地獄火期間，作廢把戲可能失敗：腦霧有 33% 擋不住把戲（其他效果照常），惡魔的體液有 20% 沒有效果', '地獄火結束：惡魔超出上限的醉意反彈扣回；玩家上限恢復為進入前 −5'])) +
+      ul([`<b>地獄火號哭時</b>（惡魔）：進入時惡魔醉意最多算 ${BASE_CAP.D + HELL_ENTER}；玩家上限＝醉意 +10，醉意減半，沒收兩張牌，金幣 +200`, '地獄火 3 回合：惡魔上限 +50、每回合三種把戲；玩家每回合 50% 丟一張牌、醉意額外 +1，手牌 10% 被亂洗', '地獄火期間，作廢把戲可能失敗：腦霧有 33% 擋不住把戲（其他效果照常），惡魔的體液有 20% 沒有效果', '地獄火結束：惡魔超出上限的醉意反彈扣回；玩家上限恢復為進入前 −5'])) +
     sec('濃度上限與閃避', oddsTable(['惡魔醉意', ...BANDS], [['單杯濃度上限', ...CONC_CAP], ['閃避嘔吐之吻', ...DODGE.map(d => d ? d.p * 100 + '%' : '—')], ['閃避後玩家喝的濃度', ...DODGE.map(d => d ? '最多 ' + d.conc : '—')]]) + ul(['閃避成功時，那杯由玩家自己喝', '用腦霧也一樣會閃避'])) +
-    sec('拿牌機率', oddsTable(['來源', '惡魔醉意 ≤50%', '>50%'], [['自己喝的', '100%', '100%'], ['沒人喝的', '10%', '25%'], ['惡魔喝的', '10%', '25%'], ['額外查驗', ...INSPECT_GAIN.map(p => p * 100 + '%')], ['沒拿到額外查驗時，喝到的<br>雙手、查驗、鈴再一張', '—', '20%']]) + ul(['地獄火期間固定獲得一張查驗', '用雙手的下回合沒有額外查驗（地獄火期間除外）', '用嘔吐之吻會作廢其餘手牌，下回合只拿一張查驗（35% 兩張）'])) +
+    sec('拿牌機率', oddsTable(['來源', '惡魔醉意 ≤50%', '>50%'], [['自己喝的', '100%', '100%'], ['沒人喝的', '10%', '25%'], ['惡魔喝的', '10%', '25%']]) + ul(['每回合固定獲得一張查驗', '用嘔吐之吻會作廢其餘手牌，下回合只拿一張查驗（35% 兩張）'])) +
     sec('金幣', oddsTable(['惡魔醉意', '更改候補', '更換把戲（整組）'], [['≤50%', '免費 1 次<br>30、60、120…', '80、160、240…'], ['>50%', '免費 2 次<br>40、80、160…', '50% 免費 1 次<br>150、225、300…'], ['地獄火', '免費 1 次<br>80、160、320…', '210、350、490…']]) + ul(['確定候補 +20，存活 +30–50，上限 999', '地獄火：確定候補 +40，存活 +150，撐過最後一回合 +300'])) +
-    sec('候補機率', oddsTable(['惡魔醉意', '已有淡酒', '淡酒', '中等', '烈酒'], POOL_ODDS.flatMap((b, i) => b.map((o, k) => [BANDS[i], k + ' 杯', ...o.map(x => x + '%')]))) + ul(['淡酒是濃度 2 以下，中等是 3～6，烈酒是 7 以上', '同一款最多 2 杯', '淡酒裡查驗約占一半，其他款平分', '腦門沖擊的酒，要惡魔醉意超過上限 50% 才會出現', '惡魔醉意未過半時，至少一杯淡酒', '腦門沖擊的氣泡水會換掉其中一杯，不受以上條件限制', '醒酒水：每杯 33.3% 是水，1–2 杯', '天天天國地獄國：水、濃度 9 各一杯，第三杯各 50%'])) +
+    sec('候補機率', oddsTable(['惡魔醉意', '已有淡酒', '淡酒', '中等', '烈酒'], POOL_ODDS.flatMap((b, i) => b.map((o, k) => [BANDS[i], k + ' 杯', ...o.map(x => x + '%')]))) + ul(['淡酒是濃度 2 以下，中等是 3～6，烈酒是 7 以上', '同一款最多 2 杯', '同級的酒，每款機率相同', '腦門沖擊的酒，要惡魔醉意超過上限 50% 才會出現', '惡魔醉意未過半時，至少一杯淡酒', '腦門沖擊的氣泡水會換掉其中一杯，不受以上條件限制', '醒酒水：每杯 33.3% 是水，1–2 杯', '天天天國地獄國：水、濃度 9 各一杯，第三杯各 50%'])) +
     sec('把戲機率', ul(['惡魔醉意 ≤25%：每 6 回合 10%', '≤50%：每 4 回合 50%', '≤75%：每 2 回合 80%', '>75%：每 2 回合必定', '惡魔醉意 ≤50% 一次一種，>50% 一次兩種；終局與地獄火期間依終局說明']) + oddsTable(['把戲', ...BANDS, `差≤${TRICK_NEAR}`], Object.keys(TRICKS).map(t => [TRICKS[t].name, ...TRICK_ODDS[t].map(x => x + '%')])) + ul([`「差≤${TRICK_NEAR}」：惡魔醉意離終局值 ${TRICK_NEAR} 以內，優先於 >75%`, EXCLUSIVE.map(t => TRICKS[t].name).join('、') + '：不會同時出現', `地獄火期間醒酒水固定 ${HELL_SOBER}%，其他照上表`, '終局觸發的把戲與地獄火期間，每抽一個有 25% 是放蕩不羈', '天天天國地獄國與戰慄的狂妄、顛倒是非與三倍狂歡，不會同時出現', '同一把戲不會連續兩回合，花金幣更換時例外；地獄火期間雙倍、三倍、狂妄、萬稅例外', '抽到三倍時，1% 同時出現雙倍（6 倍）；地獄火期間 5%，限一次'])) +
     sec('喝酒安全', ul(['濃度是分數，不是酒精度數，每杯約 10 ml', '隨時可以換成水或無酒精飲料', '喝完不開車。有人叫不醒、呼吸變慢或嘴唇發紫：讓他側躺、不要離開，立刻打 119'])) +
     '<p class="text-xs text-gray-400 pt-3">非官方同好改編，靈感來自 PUKEY GODDESS SHOT TRICK，與原作團隊無關。</p>';
@@ -1996,6 +2026,472 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeRules
   $('mute-btn').textContent = muted ? '🔇' : '🔊';
   render();
 })();
+
+/* ===== 連線對飲：規則引擎（沒有惡魔；房主的手機負責計算） ===== */
+const DUO = {
+  CAP: 32, MAX: 18, WATER: -2, SPIRIT: 5, HAND: 5, TUG: 5000, HALF: 0.33, PEEK2: 0.5,
+  ODDS: [['water', 8], [1, 48], [3, 26], [5, 18]],   // 每一杯的機率 %：水、濃度 1、3、5
+  CARDS: {   // 濃度、使用條件（醉意）、說明；名稱和圖示沿用原本的酒詭牌
+    inspect: { conc: 1, req: 0, aim: true, desc: '偷看一杯酒，50% 再多看另一杯。只有你看得到。' },
+    bothHands: { conc: 1, req: 0, desc: '這回合喝 2 杯，33% 總濃度減半。兩個人都用時要拔河，輸的人只能喝一杯，牌照樣消耗。' },
+    heavenCard: { conc: 1, req: 0, aim: true, desc: '選一杯轉轉盤：白色變成水，紅色變成生命之水（濃度 5）。對方只知道那杯被動過手腳。' },
+    demonBlessing: { conc: 3, req: 0, aim: true, desc: '選一杯，濃度 ×2（最多 18），並讓你看到內容。對方只知道那杯被動過手腳。' },
+    chaosBell: { conc: 3, req: 0, desc: '用完牌後和對方拔河，贏了對方就要喝 2 杯，輸了沒有效果。兩個人都用時，輸的人喝 2 杯。牌都會消耗。' },
+    pukeKiss: { conc: 5, req: 16, desc: '你這回合選的酒，全部由對方喝掉。' },
+    brainFog: { conc: 5, req: 16, desc: '對方這回合喝哪杯，由你決定。' }
+  }
+};
+const Duo = {
+  rnd: Math.random,
+  int(n) { return Math.floor(Duo.rnd() * n); },
+  /** 一杯酒的濃度，疊加祝福最多到 MAX */
+  conc(c) { return Math.min(DUO.MAX, (c.card === 'water' ? DUO.WATER : c.card === 'spirit' ? DUO.SPIRIT : DUO.CARDS[c.card].conc) * c.mul); },
+  newGame(names, first) {
+    const S = { names, round: 0, first: first === undefined ? Duo.int(2) : first, cur: [0, 0], hand: [[], []], drunk: [0, 0], step: 0, rev: 0, aid: 0, res: null };
+    const light = ['bothHands', 'heavenCard', 'demonBlessing', 'chaosBell'];
+    for (const h of S.hand) h.push(light[Duo.int(4)]);
+    Duo.startRound(S);
+    return S;
+  },
+  roll() {
+    let r = Duo.rnd() * 100;
+    const k = DUO.ODDS.find(([, p]) => (r -= p) < 0)[0];
+    if (k === 'water') return 'water';
+    const cs = Object.keys(DUO.CARDS).filter(c => DUO.CARDS[c].conc === k);
+    return cs[Duo.int(cs.length)];
+  },
+  startRound(S) {
+    if (S.round) S.first = 1 - S.first;
+    S.round++; S.gain = [[], []]; S.lost = [[], []];
+    const give = (p, c) => { if (S.hand[p].length < DUO.HAND) { S.hand[p].push(c); S.gain[p].push(c); } else S.lost[p].push(c); };
+    if (S.res) S.res.forEach((r, p) => r.cards.forEach(c => give(p, c)));
+    give(0, 'inspect'); give(1, 'inspect');   // 每回合固定一張查驗
+    let cs; do cs = [Duo.roll(), Duo.roll(), Duo.roll()]; while (cs.filter(c => c === 'water').length > 1);
+    S.list = cs.slice().sort((a, b) => Duo.conc({ card: a, mul: 1 }) - Duo.conc({ card: b, mul: 1 }));   // 公開有哪些酒，位置要猜
+    S.cups = cs.map(card => ({ card, mul: 1, known: [null, null], tam: [false, false], owner: -1 }));
+    Object.assign(S, { phase: 'cards', turn: S.first, need: [1, 1], hands: [false, false], bell: [false, false], kiss: [false, false], fog: -1, log: [], msg: ['', ''], tug: null, res: null, ack: [false, false] });
+    S.step++;
+  },
+  /** 不能用的原因；可以用回傳空字串 */
+  error(S, p, id) {
+    const c = DUO.CARDS[id], o = 1 - p;
+    if (S.cur[p] < c.req) return `醉意要 ${c.req} 以上才能用。`;
+    if (id === 'bothHands') return S.hands[p] ? '這回合已經用過了。' : S.bell[p] ? '你用了混亂之鈴，酒杯不夠再多喝。' : '';
+    if (id === 'chaosBell') return S.bell[p] ? '這回合已經用過了。' : S.hands[o] ? '對方這回合已經要喝 2 杯了。' : S.hands[p] ? '你要喝 2 杯，酒杯不夠再分給對方。' : '';
+    if (id === 'pukeKiss') return S.kiss[p] ? '這回合已經用過了。' : '';
+    if (id === 'brainFog') return S.fog === p ? '這回合已經用過了。' : S.fog === o ? '對方先用了腦霧，這回合不能再用。' : '';
+    if (id === 'inspect') return S.cups.every(x => x.known[p]) ? '三杯你都看過了。' : '';
+    return '';
+  },
+  use(S, p, i, cup, water) {
+    const id = S.hand[p][i];
+    if (S.phase !== 'cards' || S.turn !== p || !id || Duo.error(S, p, id)) return false;
+    const c = DUO.CARDS[id], x = S.cups[cup], n = k => `${k + 1} 號杯`, see = k => { const y = S.cups[k]; y.known[p] = { card: y.card, mul: y.mul }; };
+    if (c.aim && !x) return false;
+    if (id === 'inspect' && x.known[p]) return false;
+    S.hand[p].splice(i, 1);
+    let pub = '', msg = '';
+    if (id === 'inspect') {
+      see(cup); pub = `偷看了 ${n(cup)}`; msg = `你看到了 ${n(cup)}`;
+      const rest = S.cups.map((_, k) => k).filter(k => !S.cups[k].known[p]);
+      if (rest.length && Duo.rnd() < DUO.PEEK2) { const j = rest[Duo.int(rest.length)]; see(j); pub += `，還瞄到 ${n(j)}`; msg += `，還瞄到 ${n(j)}`; }
+    } else if (id === 'heavenCard' || id === 'demonBlessing') {
+      if (id === 'heavenCard') x.card = (water === undefined ? Duo.rnd() < 0.5 : !!water) ? 'water' : 'spirit'; else x.mul *= 2;
+      x.tam[p] = true; see(cup); pub = `對 ${n(cup)}動了手腳`;
+      msg = id === 'heavenCard' ? `${n(cup)}變成了${x.card === 'water' ? '水' : '生命之水'}` : `${n(cup)}的濃度 ×2`;
+    } else if (id === 'bothHands') { S.hands[p] = true; S.need[p] = 2; pub = '用了雙手，要喝 2 杯'; }
+    else if (id === 'chaosBell') {
+      S.bell[p] = true; pub = '搖響混亂之鈴，等一下要拔河';
+    } else if (id === 'pukeKiss') { S.kiss[p] = true; pub = `用了嘔吐之吻，選的酒由${S.names[1 - p]}喝`; }
+    else { S.fog = p; pub = `用了腦霧，${S.names[1 - p]}喝哪杯由他決定`; }
+    S.log.push({ p, t: pub }); S.msg[p] = msg || pub; S.step++;
+    return true;
+  },
+  done(S, p) {
+    if (S.phase !== 'cards' || S.turn !== p) return false;
+    if (p === S.first) S.turn = 1 - p;
+    else {
+      const kind = Duo.tugKind(S);
+      if (kind) { S.phase = 'tug'; S.tug = { kind, n: [0, 0], fin: [false, false], k: 0 }; } else Duo.toPick(S);
+    }
+    S.step++;
+    return true;
+  },
+  /** 要不要拔河：hands＝搶雙手、bell＝鈴；對方自己用了雙手，本來就喝 2 杯，鈴不用比 */
+  tugKind(S) {
+    if (S.hands[0] && S.hands[1]) return 'hands';
+    return S.bell.some((b, p) => b && !S.hands[1 - p]) ? 'bell' : '';
+  },
+  /** 拔河：各自回報 5 秒內點了幾下 */
+  tugEnd(S, p, n) {
+    const t = S.tug;
+    if (S.phase !== 'tug' || t.fin[p]) return false;
+    t.n[p] = Math.max(0, Math.min(9999, Math.round(Number(n)) || 0)); t.fin[p] = true;
+    if (!t.fin[0] || !t.fin[1]) return true;
+    S.step++;
+    if (t.n[0] === t.n[1]) { S.tug = { kind: t.kind, n: [0, 0], fin: [false, false], k: t.k + 1 }; return true; }   // 平手再比一次
+    const w = t.n[0] > t.n[1] ? 0 : 1;
+    let end;
+    if (t.kind === 'hands') { S.hands[1 - w] = false; S.need[1 - w] = 1; end = '搶到 2 杯'; }
+    else if (S.bell[w]) { S.need[1 - w] = 2; end = `${S.names[1 - w]}要喝 2 杯`; }
+    else end = '擋下了鈴聲';
+    S.log.push({ p: w, t: `拔河 ${t.n[w]}：${t.n[1 - w]} 獲勝，${end}` });
+    Duo.toPick(S);
+    return true;
+  },
+  toPick(S) { S.phase = 'pick'; S.turn = S.first; },
+  /** 現在由誰動手選杯（用了腦霧的人會替對方選） */
+  chooser(S) { return S.fog >= 0 ? S.fog : S.turn; },
+  open(S) { return S.cups.map((c, i) => i).filter(i => S.cups[i].owner < 0); },
+  pick(S, p, cups) {
+    if (S.phase !== 'pick' || Duo.chooser(S) !== p || !Array.isArray(cups)) return false;
+    const o = Duo.open(S), t = S.turn, u = [...new Set(cups)];
+    if (u.length !== S.need[t] || u.some(i => !o.includes(i))) return false;
+    u.forEach(i => { S.cups[i].owner = t; });
+    S.step++;
+    if (t === S.first) {
+      S.turn = 1 - t;
+      const rest = Duo.open(S);
+      if (rest.length > S.need[1 - t]) return true;
+      rest.forEach(i => { S.cups[i].owner = 1 - t; });   // 剛好剩這些，不用選
+    }
+    Duo.settle(S);
+    return true;
+  },
+  settle(S) {
+    S.res = [0, 1].map(p => {
+      const cups = S.cups.map((c, i) => i).filter(i => { const w = S.cups[i].owner; return w >= 0 && (S.kiss[w] ? 1 - w : w) === p; });
+      const raw = cups.reduce((s, i) => s + Duo.conc(S.cups[i]), 0), half = S.hands[p] && !S.kiss[p] && raw > 0 && Duo.rnd() < DUO.HALF;
+      const up = half ? Math.round(raw / 2) : raw, from = S.cur[p], to = Math.max(0, from + up);
+      return { cups, raw, half, up, from, to, cards: cups.map(i => S.cups[i].card).filter(c => DUO.CARDS[c]) };
+    });
+    S.res.forEach((r, p) => { S.cur[p] = r.to; S.drunk[p] += r.cups.filter(i => S.cups[i].card !== 'water').length; });
+    S.phase = 'cheers'; S.ack = [false, false];
+    const out = S.cur.map(x => x > DUO.CAP);
+    S.over = out[0] || out[1] ? (out[0] && out[1] ? 'tie' : out[0] ? 1 : 0) : null;
+  },
+  ack(S, p) {
+    if (S.phase !== 'cheers' || S.ack[p]) return false;
+    S.ack[p] = true;
+    if (S.ack[0] && S.ack[1]) { if (S.over === null) Duo.startRound(S); else { S.phase = 'over'; S.step++; } }
+    return true;
+  },
+  /** 統一入口；a.step 對不上代表畫面已經過期 */
+  act(S, p, a) {
+    if (!a || (a.k !== 'ack' && a.k !== 'tug' && a.step !== S.step)) return false;
+    if (a.k === 'tug' && (!S.tug || a.round !== S.round || a.n2 !== S.tug.k)) return false;
+    if (a.k === 'ack' && a.round !== S.round) return false;
+    return a.k === 'use' ? Duo.use(S, p, a.i, a.cup, a.water) : a.k === 'done' ? Duo.done(S, p) : a.k === 'pick' ? Duo.pick(S, p, a.cups) : a.k === 'tug' ? Duo.tugEnd(S, p, a.n) : a.k === 'ack' ? Duo.ack(S, p) : false;
+  },
+  /** p 看得到的內容：對方的手牌、沒看過的酒都不會送出去 */
+  view(S, p) {
+    const show = S.phase === 'cheers' || S.phase === 'over', o = 1 - p;
+    return {
+      names: [S.names[p], S.names[o]], round: S.round, step: S.step, rev: S.rev, aid: S.aid, phase: S.phase, cur: [S.cur[p], S.cur[o]], drunk: [S.drunk[p], S.drunk[o]],
+      hand: S.hand[p].map(id => ({ id, err: Duo.error(S, p, id) })), oppHand: S.hand[o].length, gain: S.gain[p], lost: S.lost[p], list: S.list, first: S.first === p, mine: S.turn === p, choose: S.phase === 'pick' && Duo.chooser(S) === p,
+      need: [S.need[p], S.need[o]], kiss: [S.kiss[p], S.kiss[o]], fog: S.fog < 0 ? -1 : S.fog === p ? 0 : 1, hands: [S.hands[p], S.hands[o]],
+      cups: S.cups.map(c => ({ see: show ? { card: c.card, mul: c.mul } : c.known[p], tam: [c.tam[p], c.tam[o]], owner: c.owner < 0 ? -1 : c.owner === p ? 0 : 1 })),
+      log: S.log.map(l => ({ me: l.p === p, t: l.t })), msg: S.msg[p], tug: S.tug && S.phase === 'tug' ? { kind: S.tug.kind, ring: [S.bell[p], S.bell[o]], k: S.tug.k, fin: [S.tug.fin[p], S.tug.fin[o]] } : null,
+      res: S.res && show ? [S.res[p], S.res[o]] : null, ack: [S.ack[p], S.ack[o]], over: show && S.over !== null && S.over !== undefined ? (S.over === 'tie' ? 'tie' : S.over === p ? 'win' : 'lose') : null
+    };
+  }
+};
+
+/* ===== 連線對飲：連線（公用 MQTT 中繼站，內容以房號加密） ===== */
+const DUO_HOSTS = window.DUO_HOSTS || ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+const DuoNet = {
+  enc: new TextEncoder(), dec: new TextDecoder(), links: [], seen: new Set(), on: null, me: '', up: () => DuoNet.links.some(l => l.ready),
+  str(s) { const b = DuoNet.enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; },
+  pkt(h, b) { let n = b.length; const l = []; do { const d = n % 128; n = n >> 7; l.push(n ? d | 128 : d); } while (n); return new Uint8Array([h, ...l, ...b]); },
+  async open(code, me, on) {
+    DuoNet.close(); DuoNet.me = me; DuoNet.on = on; const id = DuoNet.gen = {};
+    const k = await crypto.subtle.importKey('raw', DuoNet.enc.encode(code), 'PBKDF2', false, ['deriveBits']);
+    const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: DuoNet.enc.encode('trick-shot-roulette-duo'), iterations: 60000 }, k, 384));
+    const key = await crypto.subtle.importKey('raw', bits.slice(16), 'AES-GCM', false, ['encrypt', 'decrypt']);
+    if (DuoNet.gen !== id) return;
+    DuoNet.key = key; DuoNet.topic = 'tsr-duo/' + [...bits.slice(0, 16)].map(x => x.toString(16).padStart(2, '0')).join('');
+    DuoNet.links = DUO_HOSTS.map(url => ({ url, ready: false, ws: null, wait: 1000, at: 0 })); DuoNet.links.forEach(DuoNet.dial);
+  },
+  dial(l) {
+    if (!DuoNet.links.includes(l)) return;
+    clearTimeout(l.timer); if (l.ws) { l.ws.onclose = l.ws.onmessage = null; try { l.ws.close(); } catch (e) { /* 已關閉 */ } }
+    let ws; try { ws = new WebSocket(l.url, 'mqtt'); } catch (e) { return; }
+    l.ws = ws; l.ready = false; l.at = Date.now(); ws.binaryType = 'arraybuffer'; let buf = new Uint8Array(0);
+    const again = () => { l.ready = false; if (DuoNet.links.includes(l) && l.ws === ws) { l.timer = setTimeout(() => DuoNet.dial(l), l.wait); l.wait = Math.min(8000, l.wait * 1.6); } DuoNet.on && DuoNet.on({ t: 'net' }); };
+    ws.onopen = () => ws.send(DuoNet.pkt(0x10, [...DuoNet.str('MQTT'), 4, 2, 0, 40, ...DuoNet.str('tsr' + Math.random().toString(36).slice(2, 14))]));
+    ws.onclose = again;
+    ws.onmessage = e => {
+      const a = new Uint8Array(e.data), b = new Uint8Array(buf.length + a.length); b.set(buf); b.set(a, buf.length); buf = b; l.at = Date.now();
+      for (;;) {
+        let n = 0, m = 1, i = 1; if (buf.length < 2) return;
+        for (;; i++) { if (i >= buf.length) return; n += (buf[i] & 127) * m; m *= 128; if (!(buf[i] & 128)) { i++; break; } if (i > 4) { ws.close(); return; } }
+        if (buf.length < i + n) return;
+        const kind = buf[0] >> 4, body = buf.slice(i, i + n); buf = buf.slice(i + n);
+        if (kind === 2) { if (body[1]) { ws.close(); return; } ws.send(DuoNet.pkt(0x82, [0, 1, ...DuoNet.str(DuoNet.topic), 0])); }
+        else if (kind === 9) { l.ready = true; l.wait = 1000; DuoNet.on && DuoNet.on({ t: 'net' }); }
+        else if (kind === 3) DuoNet.read(body.slice(2 + (body[0] << 8) + body[1]));
+      }
+    };
+  },
+  async read(b) {
+    try {
+      const m = JSON.parse(DuoNet.dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, DuoNet.key, b.slice(12))));
+      if (m.f === DuoNet.me || DuoNet.seen.has(m.i)) return;   // 兩個中繼站會各送一次
+      DuoNet.seen.add(m.i); if (DuoNet.seen.size > 400) DuoNet.seen = new Set([...DuoNet.seen].slice(-200));
+      DuoNet.on && DuoNet.on(m);
+    } catch (e) { /* 不是這個房間的內容 */ }
+  },
+  async send(m) {
+    if (!DuoNet.key) return;
+    const iv = crypto.getRandomValues(new Uint8Array(12)), key = DuoNet.key, topic = DuoNet.topic;
+    const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, DuoNet.enc.encode(JSON.stringify({ ...m, f: DuoNet.me, i: Math.random().toString(36).slice(2) }))));
+    const p = DuoNet.pkt(0x30, [...DuoNet.str(topic), ...iv, ...c]);
+    for (const l of DuoNet.links) if (l.ready && l.ws.readyState === 1) l.ws.send(p);
+  },
+  beat() { for (const l of DuoNet.links) if (l.ready && l.ws.readyState === 1) l.ws.send(new Uint8Array([0xC0, 0])); },
+  /** 從背景切回來：沒反應的連線立刻重接 */
+  wake() { for (const l of DuoNet.links) if (!l.ws || l.ws.readyState > 1 || (Date.now() - l.at > 35000)) { l.wait = 1000; DuoNet.dial(l); } },
+  close() { const a = DuoNet.links; DuoNet.links = []; DuoNet.gen = null; DuoNet.key = null; a.forEach(l => { clearTimeout(l.timer); if (l.ws) { l.ws.onclose = l.ws.onmessage = null; try { l.ws.close(); } catch (e) { /* 已關閉 */ } } }); }
+};
+
+/* ===== 連線對飲：介面 ===== */
+const K_DUO = 'tsr-duo-v1', DUO_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const DU = { role: null, code: '', S: null, V: null, guest: null, oppName: '', last: 0, sel: null, aim: false, picks: [], pend: null, aid: 0, shown: '', tug: null, oppTug: 0 };
+const duoLink = () => location.href.split('#')[0] + '#duo=' + DU.code;
+const duoLive = v => { try { v === undefined || (v ? sessionStorage.setItem('tsr-duo-live', '1') : sessionStorage.removeItem('tsr-duo-live')); return sessionStorage.getItem('tsr-duo-live'); } catch (e) { return null; } };
+const duoName = () => ((store.get('tsr-duo-name') || '') + '').slice(0, 10);
+/** 酒名用自己手機上酒單的，雙方各自準備的酒可以不同 */
+const duoDrink = c => c === 'water' ? '水' : c === 'spirit' ? '生命之水' : (drinks.find(d => d.card === c) || {}).name || CARDS[c].drink;
+const duoNum = n => String(n).replace('-', '−');
+const duoIcon = c => c === 'water' ? '💧' : c === 'spirit' ? '🔥' : CARDS[c].icon;
+function duoSave() { if (DU.role) store.set(K_DUO, { role: DU.role, code: DU.code, me: DuoNet.me, guest: DU.guest, oppName: DU.oppName, S: DU.S, aid: DU.aid, at: Date.now() }); }
+
+function openDuo(code) {
+  $('duo').classList.remove('hidden'); document.body.style.overflow = 'hidden';
+  if (!DU.role) duoLobby(code || '');
+}
+function duoHide() { $('duo').classList.add('hidden'); document.body.style.overflow = ''; if (/^#duo/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); }
+function duoLobby(code) {
+  const s = store.get(K_DUO), back = s && Date.now() - s.at < 12 * 3600e3 && (!code || code === s.code);
+  $('duo-body').innerHTML = `<div class="duo-top"><b>📱 連線對飲</b><button onclick="duoHide()">返回</button></div>
+    <p class="duo-p">兩支手機各開一個畫面，沒有惡魔，只有你和朋友。醉意先超過 ${DUO.CAP} 的人輸。</p>
+    <label class="duo-p" for="duo-name">你的名字</label><input id="duo-name" class="field" maxlength="10" autocomplete="nickname" placeholder="最多 10 個字" value="${esc(duoName())}">
+    ${back ? `<button class="${BTN.ghost} w-full mt-3" onclick="duoResume()">回到房間 ${esc(s.code)}</button>` : ''}
+    ${code ? '' : `<button class="${BTN.main} w-full mt-3" onclick="duoHost()">開新房間</button><div class="duo-or">或輸入朋友的房號</div>`}
+    <div class="flex gap-2 ${code ? 'mt-3' : ''}"><input id="duo-code" class="field text-center" style="margin:0;letter-spacing:4px;font-weight:900;text-transform:uppercase" maxlength="6" autocapitalize="characters" autocomplete="off" aria-label="房號" placeholder="房號" value="${esc(code)}"><button class="${BTN.lime}" style="white-space:nowrap" onclick="duoJoin()">加入</button></div>
+    ${duoPrep()}<details class="sec"><summary>玩法</summary>${duoRules()}</details>`;
+}
+const duoPrep = () => `<div class="duo-prep"><b>各自準備</b><br>水，加上淡（濃度 1）、中等（3）、烈（5）三種酒。種類不夠就用同一種，也可以全部用無酒精飲料。每杯約 10 ml，可以同時開通話比較好玩。<br>未滿 18 歲請勿飲酒，喝完不開車。</div>`;
+const duoRules = () => `<ul class="list-disc pl-5 space-y-1 text-sm text-gray-200 pb-3">${['每回合出現三杯酒，不能更換。內容公開，但不知道哪杯是哪杯', `每杯的機率：${DUO.ODDS.map(([k, p]) => `${k === 'water' ? '水' : `濃度 ${k}`} ${p}%`).join('、')}`, '先手用牌 → 後手用牌 → 先手選杯 → 後手選杯，張數不限，每回合交換先後手', `各自倒出選到的酒，乾杯後醉意增加；水會減 ${-DUO.WATER}`, `喝到的酒給你對應的牌，另外每回合固定一張查驗。手牌最多 ${DUO.HAND} 張，滿了就不再拿`, `醉意超過 ${DUO.CAP} 就輸，兩人同時超過則平手`].map(x => `<li>${x}</li>`).join('')}</ul>
+  <div class="space-y-2 text-sm text-gray-200 pb-3">${Object.entries(DUO.CARDS).map(([k, c]) => `<p><b class="text-white">${CARDS[k].icon} ${CARDS[k].name}</b><span class="text-gray-400">｜${esc(duoDrink(k))} 濃度 ${c.conc}${c.req ? `｜醉意 ≥${c.req}` : ''}</span><br>${c.desc}</p>`).join('')}</div>`;
+function duoGetName() { const n = $('duo-name').value.trim().slice(0, 10); if (!n) { toast('先填你的名字'); $('duo-name').focus(); return ''; } store.set('tsr-duo-name', n); return n; }
+const duoId = () => Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+function duoReset() { Object.assign(DU, { role: null, code: '', S: null, V: null, guest: null, oppName: '', last: 0, sel: null, aim: false, picks: [], pend: null, aid: 0, shown: '', tug: null, oppTug: 0, full: false }); }
+function duoHost() {
+  if (!duoGetName()) return;
+  duoReset(); DU.role = 'host'; const r = crypto.getRandomValues(new Uint8Array(6)); DU.code = [...r].map(x => DUO_ABC[x % DUO_ABC.length]).join('');
+  duoStart(duoId());
+}
+function duoJoin() {
+  const n = duoGetName(), c = $('duo-code').value.trim().toUpperCase();
+  if (!n) return; if (c.length !== 6) return toast('房號是 6 個字');
+  const s = store.get(K_DUO); duoReset(); DU.role = 'guest'; DU.code = c;
+  if (s && s.code === c && s.role === 'guest') DU.aid = s.aid || 0;
+  duoStart(s && s.code === c && s.role === 'guest' ? s.me : duoId());
+}
+function duoResume() {
+  const s = store.get(K_DUO); if (!s) return duoLobby('');
+  duoReset(); Object.assign(DU, { role: s.role, code: s.code, guest: s.guest, oppName: s.oppName || '', S: s.S, aid: s.aid || 0 });
+  duoStart(s.me);
+}
+function duoStart(me) {
+  if (!window.crypto || !crypto.subtle) { duoReset(); return toast('這個瀏覽器不支援連線，換 Safari 或 Chrome 試試'); }
+  duoLive(1); DuoNet.open(DU.code, me, duoMsg); duoSave();
+  clearInterval(DU.timer); DU.timer = setInterval(duoTick, 2000); if (DU.S) DU.V = { ...Duo.view(DU.S, 0), gid: DU.S.gid }; duoDraw();
+}
+function duoLeave() {
+  ask('離開房間？', DU.role === 'host' && DU.S ? '你是房主，離開後朋友會停在原地。之後可以用「回到房間」繼續。' : '之後可以用「回到房間」繼續。', '離開', () => {
+    duoSave(); DuoNet.send({ t: 'bye' }); duoLive(0); clearInterval(DU.timer); setTimeout(() => { if (!DU.role) DuoNet.close(); }, 300); duoReset(); duoLobby(''); duoHide();
+  });
+}
+/** 每 2 秒：報平安、補送可能遺失的內容 */
+function duoTick() {
+  if (!DU.role) return;
+  if (document.visibilityState === 'visible') DuoNet.wake();
+  DuoNet.send(DU.role === 'host' ? { t: 'hi', rev: DU.S ? DU.S.rev : -1, g: DU.guest } : { t: 'join', name: duoName(), rev: DU.V ? DU.V.rev : -1 });
+  if (DU.pend) DuoNet.send({ t: 'act', a: DU.pend });
+  if ((DU.beat = (DU.beat || 0) + 1) % 8 === 0) DuoNet.beat();
+  if (DU.role === 'host' && DU.S && DU.S.phase === 'tug' && DU.S.tug.fin[0] && !DU.S.tug.fin[1] && Date.now() - DU.tugDone > 15000) duoHostAct(1, { k: 'tug', round: DU.S.round, n2: DU.S.tug.k, n: DU.oppTug });   // 對方斷線：用最後收到的次數
+  duoConn();
+}
+const duoOnline = () => Date.now() - DU.last < 9000;
+function duoMsg(m) {
+  if (!DU.role) return;
+  if (m.t === 'net') return duoConn();
+  if (DU.role === 'host') {
+    if (m.t === 'join') {
+      if (!DU.guest) { DU.guest = m.f; FX.card(); }
+      if (m.f !== DU.guest) return DuoNet.send({ t: 'full', to: m.f });
+      DU.last = Date.now(); DU.oppName = String(m.name || '朋友').slice(0, 10);
+      if (!DU.S) { DU.S = Duo.newGame([duoName(), DU.oppName]); DU.S.aid = 0; return duoPush(); }
+      if (m.rev !== DU.S.rev) duoSendView();
+      return duoConn();
+    }
+    if (m.f !== DU.guest) return;
+    if (m.t === 'act' && m.a && DU.S) { if (m.a.aid <= DU.S.aid) return duoSendView(); DU.S.aid = m.a.aid; return duoHostAct(1, m.a); }
+  } else {
+    if (m.t === 'full' && m.to === DuoNet.me && !DU.V) { DU.full = true; return duoDraw(); }
+    if (m.t === 'view') {
+      if (m.to !== DuoNet.me || (DU.V && m.v.gid === DU.V.gid && m.v.rev < DU.V.rev)) return;
+      DU.host = m.f; DU.last = Date.now(); if (DU.pend && m.v.aid >= DU.pend.aid) DU.pend = null; DU.aid = Math.max(DU.aid, m.v.aid);
+      DU.V = m.v; duoSave(); return duoDraw();
+    }
+    if (DU.host && m.f !== DU.host) return;
+  }
+  DU.last = Date.now();
+  if (m.t === 'bye') { toast((DU.oppName || (DU.V && DU.V.names[1]) || '朋友') + '離開了房間'); DU.last = 0; }
+  if (m.t === 'e') duoFloat(m.e, true);
+  if (m.t === 'n') { if (DU.tug && m.k === DU.tug.key) { DU.oppTug = m.n; duoPin(); } }
+  duoConn();
+}
+function duoSendView() { if (DU.guest) DuoNet.send({ t: 'view', to: DU.guest, v: { ...Duo.view(DU.S, 1), gid: DU.S.gid } }); }
+function duoPush() { DU.S.rev++; DU.S.gid = DU.S.gid || duoId(); DU.V = { ...Duo.view(DU.S, 0), gid: DU.S.gid }; duoSave(); duoSendView(); duoDraw(); }
+function duoHostAct(p, a) {
+  if (a.k === 'again') { if (DU.S.phase !== 'over') return duoSendView(); const o = DU.S; DU.S = Duo.newGame([duoName(), DU.oppName], o.over === 'tie' ? undefined : 1 - o.over); DU.S.aid = o.aid; DU.S.rev = o.rev; DU.S.gid = o.gid; DU.S.games = (o.games || 1) + 1; return duoPush(); }
+  Duo.act(DU.S, p, a); if (p === 0) DU.pend = null; duoPush();
+}
+function duoAct(a) {
+  if (DU.pend || !DU.V) return;
+  a = { ...a, step: DU.V.step, round: DU.V.round }; DU.sel = null; DU.aim = false;
+  if (DU.role === 'host') return duoHostAct(0, a);
+  a.aid = ++DU.aid; DU.pend = a; DuoNet.send({ t: 'act', a }); duoDraw();
+}
+function duoConn() {
+  const d = $('duo-conn'); if (!d) return;
+  const t = !DuoNet.up() ? ['#ffd700', '連線中…'] : duoOnline() ? ['#b8ff00', '已連線'] : ['#ff5c74', '等待對方…'];
+  d.style.color = t[0]; d.textContent = '● ' + t[1];
+}
+async function duoShare() {
+  const url = duoLink(), text = `來「酒詭對飲」喝一杯！房號 ${DU.code}`;
+  if (navigator.share) { try { await navigator.share({ title: '酒詭對飲', text, url }); } catch (e) { /* 取消分享 */ } return; }
+  try { await navigator.clipboard.writeText(text + '\n' + url); toast('邀請連結已複製', '#b8ff00'); } catch (e) { toast('複製失敗，請直接告訴朋友房號'); }
+}
+function duoEmoji(e) { const t = Date.now(); if (t - (DU.eAt || 0) < 350) return; DU.eAt = t; duoFloat(e); DuoNet.send({ t: 'e', e }); }
+function duoFloat(e, opp) {
+  if (!['🍻', '😂', '😱', '👏', '😈', '❤️'].includes(e)) return;
+  const d = document.createElement('div'); d.className = 'duo-fly'; d.textContent = e; d.style.left = (opp ? 60 : 12) + Math.random() * 25 + '%'; $('duo').appendChild(d); setTimeout(() => d.remove(), 1900); if (opp) FX.tap();
+}
+
+/* ---------- 畫面 ---------- */
+function duoCup(c, i, o) {
+  const V = DU.V, k = c.see, on = DU.picks.includes(i), own = c.owner >= 0 && V.phase === 'pick' ? V.names[c.owner] : '';
+  return `<button class="cup ${on ? 'cup-on' : ''}" ${o ? `onclick="${o}(${i})"` : 'disabled'} aria-label="${i + 1} 號杯">${own ? `<span class="cup-tag">${esc(own)}</span>` : ''}
+    <span style="font-size:30px;line-height:1.1">${k ? duoIcon(k.card) : '🥃'}</span><b class="text-white">${k ? esc(duoDrink(k.card)) : `${i + 1} 號杯`}</b>
+    <span class="text-xs ${k ? 'text-[#ffd700]' : 'text-gray-400'}">${k ? `${i + 1} 號｜${duoNum(Duo.conc(k))}${k.mul > 1 ? `（×${k.mul}）` : ''}` : '？？？'}</span>
+    ${V.phase !== 'cheers' && V.phase !== 'over' && c.tam[1] ? '<span class="duo-tam">對方動過手腳</span>' : ''}</button>`;
+}
+function duoDraw() {
+  if (!DU.role) return;
+  const V = DU.V, B = $('duo-body'), top = `<div class="duo-top"><b>${V ? `第 ${V.round} 回合` : '📱 連線對飲'}</b><span id="duo-conn"></span><span class="flex gap-2">${V ? '<button onclick="duoHelp()">規則</button>' : ''}<button onclick="duoLeave()">離開</button></span></div>`;
+  if (!V) {
+    B.innerHTML = top + (DU.role === 'host' ? `<div class="text-center py-5"><div class="duo-p">房號</div><div class="duo-code">${DU.code}</div><button class="${BTN.main} w-full mt-4" onclick="duoShare()">傳邀請連結給朋友</button><p class="duo-p mt-4">等朋友加入，進來就會自動開始…</p></div>`
+      : DU.full ? `<p class="duo-p text-center py-8">房間 ${esc(DU.code)} 已經有兩個人了。</p>` : `<p class="duo-p text-center py-8">正在找房間 ${esc(DU.code)}…<br>請朋友把遊戲畫面開著。</p>`) + duoPrep();
+    return duoConn();
+  }
+  const key = V.gid + V.round + V.phase + V.mine + V.step; if (DU.shown !== key) { DU.picks = []; DU.sel = null; DU.aim = false; B.scrollTop = 0; $('duo').scrollTop = 0; if (V.phase === 'cheers' && !DU.shown.includes(V.gid + V.round + 'cheers')) FX.clink(); else if ((V.phase === 'cards' && V.mine) || V.choose) FX.card(); DU.shown = key; }
+  if (V.phase === 'tug') duoTugOpen(); else duoTugClose();
+  const bar = p => { const x = V.cur[p], r = Math.min(100, x / DUO.CAP * 100); return `<div class="duo-me ${p ? 'opp' : ''}"><div><b>${esc(V.names[p])}${p ? '' : '（你）'}</b><span><strong>${x}</strong> / ${DUO.CAP}</span></div><i><u style="width:${r}%"></u></i><small>${V.round % 1 || V.first === !p ? '先手' : '後手'}${p ? `｜手牌 ${V.oppHand} 張` : ''}${V.need[p] > 1 && V.phase !== 'cheers' && V.phase !== 'over' ? '｜喝 2 杯' : ''}</small></div>`; };
+  let h = top + `<div class="duo-bars">${bar(0)}${bar(1)}</div>`, who = V.names[1], body = '';
+  const wait = DU.pend ? '<p class="duo-p text-center">傳送中…</p>' : '';
+  const log = V.log.length ? `<ul class="notes">${V.log.map(l => `<li><b style="color:${l.me ? '#b8ff00' : '#ff85b8'}">${esc(l.me ? '你' : who)}</b> ${esc(l.t)}</li>`).join('')}</ul>` : '';
+  const list = `<div class="duo-list">這回合有：${V.list.map(c => `<span>${duoIcon(c)} ${esc(duoDrink(c))} <b>${duoNum(Duo.conc({ card: c, mul: 1 }))}</b></span>`).join('')}</div>`;
+  const cups = f => `<div class="duo-cups">${V.cups.map((c, i) => duoCup(c, i, f && f(c, i))).join('')}</div>`;
+  const head = (t, s) => `<h2 class="duo-h">${t}</h2>${s ? `<p class="duo-p">${s}</p>` : ''}`;
+  const opt = (kind, label, fn, dis) => btn(kind, label, fn, dis || DU.pend);
+  if (V.phase === 'cards') {
+    const nm = a => a.map(c => CARDS[c].name).join('、'), gain = V.log.some(l => l.me) || !(V.gain.length + V.lost.length) ? '' : `<p class="duo-p">${V.gain.length ? `🃏 獲得 ${nm(V.gain)}` : ''}${V.gain.length && V.lost.length ? '<br>' : ''}${V.lost.length ? `✋ 手牌已滿，沒拿到 ${nm(V.lost)}` : ''}</p>`, s = DU.sel !== null && V.hand[DU.sel];
+    body = list + (V.mine ? head(DU.aim ? `「${CARDS[s.id].name}」要用在哪一杯？` : '輪到你用牌', DU.aim ? '' : '點下面的手牌使用，張數不限，好了就按下方按鈕。') : head(`${esc(who)}正在用牌…`, V.first ? '等他用完就換你選杯。' : '等他用完就換你。'))
+      + gain + cups((c) => DU.aim && !(s.id === 'inspect' && c.see) ? 'duoAim' : '') + log
+      + (V.mine ? `<div class="actions">${DU.aim ? opt('ghost', '返回', 'duoSel(null)') : s ? '' : opt('lime', V.log.some(l => l.me) ? '用完了' : '不用牌', "duoAct({k:'done'})")}</div>` : '');
+    if (V.mine && s && !DU.aim) body += `<div class="duo-card"><b>${CARDS[s.id].icon} ${CARDS[s.id].name}</b><p>${DUO.CARDS[s.id].desc}</p>${s.err ? `<p style="color:#ff6b81">${s.err}</p>` : ''}<div class="actions">${opt('ghost', '返回', 'duoSel(null)')}${opt('main', '使用', 'duoUse()', !!s.err)}</div></div>`;
+  } else if (V.phase === 'pick') {
+    const forOpp = V.choose && !V.mine, n = V.need[V.mine ? 0 : 1], sub = V.choose ? (forOpp ? `🌫️ 腦霧：${esc(who)}喝哪杯由你決定。` : '') + ((V.mine ? V.kiss[0] : V.kiss[1]) ? (V.mine ? `💋 你選的酒會由${esc(who)}喝掉。` : '💋 他選的酒會由你喝掉。') : '') : V.mine ? `🌫️ 腦霧：${esc(who)}正在決定你喝哪杯。` : (V.kiss[1] ? '💋 他選的酒會由你喝掉。' : '');
+    body = list + head(V.choose ? `${forOpp ? `替${esc(who)}` : ''}選 ${n} 杯` : `等${esc(who)}選杯…`, sub) + cups(c => V.choose && c.owner < 0 ? 'duoPick' : '') + log
+      + (V.choose ? `<div class="actions">${opt('main', '就是這杯'.replace('杯', n > 1 ? '兩杯' : '杯'), "duoAct({k:'pick',cups:DU.picks.slice()})", DU.picks.length !== n)}</div>` : '');
+  } else if (V.phase === 'cheers' || V.phase === 'over') {
+    const row = p => { const r = V.res[p], mix = r.cups.some(i => V.cups[i].see.card === 'spirit'); return `<div class="duo-res ${p ? 'opp' : ''}"><b>${esc(V.names[p])}</b><div>${r.cups.length ? r.cups.map(i => `${duoIcon(V.cups[i].see.card)} ${esc(duoDrink(V.cups[i].see.card))} <b>${duoNum(Duo.conc(V.cups[i].see))}</b>`).join('<br>') : '這回合不用喝'}</div>${mix && !p ? `<small>生命之水：${esc([...new Set([duoDrink('pukeKiss'), duoDrink('brainFog')])].join('＋'))}${duoDrink('pukeKiss') === duoDrink('brainFog') ? '' : ' 各半'}</small>` : ''}${r.half ? '<small>🙌 雙手：總濃度減半</small>' : ''}<em>醉意 ${r.from} → ${r.to}</em></div>`; };
+    const T = { win: ['🏆', '你贏了！', `${esc(who)}先醉倒了。`], lose: ['🥴', '你醉倒了', `${esc(who)}獲勝。`], tie: ['🤝', '平手', '兩個人一起醉倒。'] }[V.over];
+    if (V.phase === 'over') body = `<div class="text-center py-4"><div style="font-size:60px">${T[0]}</div><h2 class="text-3xl font-black text-white">${T[1]}</h2><p class="duo-p">${T[2]}</p></div><div class="duo-prep">共 ${V.round} 回合。你喝了 ${V.drunk[0]} 杯酒，${esc(who)}喝了 ${V.drunk[1]} 杯。<br>💧 先一起喝杯水，休息一下再開下一場。</div><div class="actions mt-3">${opt('main', '再來一場', "duoAct({k:'again'})")}</div>`;
+    else body = head('乾杯！', '照下面倒酒，一起喝。') + `<div class="duo-two">${row(0)}${row(1)}</div>` + (V.cups.some(c => c.owner < 0) ? `<p class="duo-p">沒人喝的：${V.cups.filter(c => c.owner < 0).map(c => `${duoIcon(c.see.card)} ${esc(duoDrink(c.see.card))} ${duoNum(Duo.conc(c.see))}`).join('、')}</p>` : '') + log + `<div class="actions">${V.ack[0] ? `<p class="duo-p text-center w-full">等${esc(who)}喝完…</p>` : opt('lime', V.res[0].cups.length ? '喝完了' : '繼續', "duoAct({k:'ack'})")}</div>`;
+  } else body = `<p class="duo-p text-center py-8">拔河中…</p>`;
+  const hand = V.phase === 'over' ? '' : `<div class="duo-hand"><div>你的手牌 ${V.hand.length}/${DUO.HAND}</div><div class="hand-row">${V.hand.map((x, i) => `<button class="hand-card ${DU.sel === i ? 'hand-on' : ''}" style="${x.err ? 'opacity:.5' : ''}" onclick="duoSel(${i})"><span>${CARDS[x.id].icon}</span><span class="nm">${CARDS[x.id].name}</span></button>`).join('') || '<p class="duo-p">沒有手牌</p>'}</div></div>`;
+  B.innerHTML = h + `<div class="duo-main">${body}${wait}</div>` + hand + `<div class="duo-emo">${['🍻', '😂', '😱', '👏', '😈', '❤️'].map(e => `<button onclick="duoEmoji('${e}')" aria-label="傳送 ${e}">${e}</button>`).join('')}</div>`;
+  duoConn();
+}
+function duoSel(i) {
+  const V = DU.V; FX.tap();
+  if (i !== null && !(V.phase === 'cards' && V.mine)) return toast(`${CARDS[V.hand[i].id].name}：${DUO.CARDS[V.hand[i].id].desc}`);
+  DU.aim = false; DU.sel = i === DU.sel ? null : i; duoDraw();
+}
+function duoUse() { const s = DU.V.hand[DU.sel]; if (!s || s.err) return; if (DUO.CARDS[s.id].aim) { DU.aim = true; return duoDraw(); } duoAct({ k: 'use', i: DU.sel }); }
+function duoAim(cup) { const i = DU.sel; if (DU.V.hand[i].id === 'heavenCard') return duoDial(i, cup); duoAct({ k: 'use', i, cup }); }
+function duoPick(i) { const n = DU.V.need[DU.V.mine ? 0 : 1], k = DU.picks.indexOf(i); if (k >= 0) DU.picks.splice(k, 1); else { if (DU.picks.length >= n) DU.picks.shift(); DU.picks.push(i); } FX.tap(); duoDraw(); }
+function duoHelp() { const o = $('duo-over'); o.innerHTML = `<div class="duo-sheet"><div class="duo-top"><b>📱 連線對飲玩法</b><button onclick="duoShut()">關閉</button></div>${duoRules()}</div>`; o.classList.remove('hidden'); }
+function duoShut() { DU.dial = null; $('duo-over').classList.add('hidden'); if (DU.tug) { DU.tug = null; duoDraw(); } }
+
+/* ---------- 罪裁之秤（轉盤和原本一樣，醉意越高越慢） ---------- */
+function duoDial(i, cup) {
+  const r = DU.V.cur[0] / DUO.CAP, off = Math.random() < 0.5 ? 0 : 1, cells = Array.from({ length: QTE.cells }, (_, k) => (k + off) % 2 === 0), st = 360 / QTE.cells;
+  const d = DU.dial = { i, cup, cells, pos: Math.random(), lap: QTE.lap.find(([x]) => r <= x)[1] * (1 + (Math.random() * 2 - 1) * QTE.jitter), run: false, end: false, step: DU.V.step }; d.from = d.pos;
+  const o = $('duo-over'); o.innerHTML = `<div class="text-center w-full"><p class="font-black text-white text-lg mb-4">白色變成水，紅色變成生命之水</p><div class="qd-dial"><div class="qd-face" style="background:conic-gradient(${cells.map((w, k) => `${w ? '#f6f1e7' : '#c1121f'} ${k * st}deg ${(k + 1) * st}deg`).join(',')})"></div><div class="qd-pin" id="duo-pin"></div><div class="qd-hub"></div></div><p id="duo-dial-r" class="text-xl font-black text-white my-4" role="status">&nbsp;</p><button id="duo-dial-b" class="${BTN.lime}" style="min-width:200px;min-height:72px;font-size:24px" onpointerdown="event.preventDefault();duoSpin()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();duoSpin()}">開始</button></div>`;
+  o.classList.remove('hidden'); $('duo-pin').style.transform = `rotate(${d.pos * 360}deg)`;
+}
+function duoSpin() {
+  const d = DU.dial; if (!d || d.end) return;
+  if (!d.run) {
+    d.run = true; d.t0 = performance.now(); $('duo-dial-b').textContent = '停！'; FX.tap();
+    const f = now => { if (DU.dial !== d || d.end) return; d.pos = (d.from + Math.max(0, now - d.t0) / d.lap) % 1; $('duo-pin').style.transform = `rotate(${d.pos * 360}deg)`; if (now - d.t0 > QTE.ms) return duoSpin(); requestAnimationFrame(f); };
+    return requestAnimationFrame(f);
+  }
+  d.end = true; const w = d.cells[Math.min(QTE.cells - 1, Math.floor(d.pos * QTE.cells))];
+  $('duo-dial-r').textContent = w ? '變成水！' : '變成生命之水！'; $('duo-dial-b').disabled = true; w ? FX.card() : FX.bad();
+  setTimeout(() => { if (DU.dial !== d) return; duoShut(); duoAct({ k: 'use', i: d.i, cup: d.cup, water: w }); }, 1200);
+}
+
+/* ---------- 雙手拔河：各自點 5 秒，比誰點得多 ---------- */
+function duoTugOpen() {
+  const V = DU.V, key = V.round + '-' + V.tug.k + '-' + V.gid;
+  if (DU.tug && DU.tug.key === key) return;
+  DU.oppTug = 0; const t = DU.tug = { key, n: 0, sent: -1, on: false, end: V.tug.fin[0], round: V.round, k: V.tug.k }, o = $('duo-over');
+  o.innerHTML = `<div class="text-center w-full"><p class="text-2xl font-black text-white">${V.tug.kind === 'hands' ? '🙌 雙手' : '🔔 混亂之鈴'}拔河！</p><p class="duo-p">${t.k ? '剛剛平手，再比一次！' : V.tug.kind === 'hands' ? '兩個人都用了雙手，贏的人喝 2 杯。' : V.tug.ring[0] && V.tug.ring[1] ? '兩個人都搖了鈴，輸的人喝 2 杯。' : V.tug.ring[0] ? `贏了，${esc(V.names[1])}就要喝 2 杯。` : `${esc(V.names[1])}搖了鈴，輸了你要喝 2 杯。`}<br>狂點按鈕，把指針推到對方那邊。</p>
+    <div class="duo-tugn"><span>你</span><span>${esc(V.names[1])}</span></div><div class="duo-tug"><i id="duo-tugp"></i></div>
+    <p id="duo-tugt" class="text-4xl font-black text-[#ffd700] my-4" role="status">3</p><button id="duo-tugb" class="duo-tugbtn" disabled onpointerdown="event.preventDefault();duoTap()" onkeydown="if(!event.repeat&&(event.key===' '||event.key==='Enter')){event.preventDefault();duoTap()}">準備…</button></div>`;
+  o.classList.remove('hidden'); duoPin();
+  if (t.end) { $('duo-tugt').textContent = '等對方…'; return; }
+  const t0 = Date.now() + 3000;
+  t.timer = setInterval(() => {
+    if (DU.tug !== t) return clearInterval(t.timer);
+    const e = Date.now() - t0;
+    if (e < 0) { const s = String(Math.ceil(-e / 1000)); if ($('duo-tugt').textContent !== s) { $('duo-tugt').textContent = s; FX.tap(); } return; }
+    if (!t.on) { t.on = true; $('duo-tugb').disabled = false; $('duo-tugb').textContent = '拉！'; FX.trick(); }
+    $('duo-tugt').textContent = (Math.max(0, DUO.TUG - e) / 1000).toFixed(1);
+    if (t.n !== t.sent && Date.now() - (t.at || 0) > 140) { t.sent = t.n; t.at = Date.now(); DuoNet.send({ t: 'n', k: t.key, n: t.n }); }
+    if (e >= DUO.TUG) {
+      clearInterval(t.timer); t.on = false; t.end = true; DU.tugDone = Date.now(); $('duo-tugb').disabled = true; $('duo-tugb').textContent = '時間到'; $('duo-tugt').textContent = '等結果…'; DuoNet.send({ t: 'n', k: t.key, n: t.n });
+      setTimeout(() => { if (DU.tug === t) duoAct({ k: 'tug', n: t.n, n2: t.k }); }, 400);
+    }
+  }, 50);
+}
+function duoTap() { const t = DU.tug; if (!t || !t.on) return; t.n++; duoPin(); if (navigator.vibrate) navigator.vibrate(8); }
+/** 左邊是自己、右邊是對方；指針停在誰那邊誰輸 */
+function duoPin() { const e = $('duo-tugp'), t = DU.tug; if (e && t) e.style.left = Math.max(3, Math.min(97, 50 + (t.n - DU.oppTug) * 2.5)) + '%'; }
+function duoTugClose() { if (!DU.tug) return; clearInterval(DU.tug.timer); const l = DU.V.log.find(x => /^拔河/.test(x.t)); DU.tug = null; $('duo-over').classList.add('hidden'); if (l) splash(l.me ? '💪' : '😵', l.me ? '你拔贏了！' : '你拔輸了', DU.V.need[0] > 1 ? '這回合你喝 2 杯。' : DU.V.need[1] > 1 ? `這回合${esc(DU.V.names[1])}喝 2 杯。` : '鈴聲沒有效果，各喝 1 杯。'); }
+
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && DU.role) duoTick(); });
+window.addEventListener('online', () => DU.role && DuoNet.wake());
+function duoHash() { const m = location.hash.match(/^#duo=([A-Za-z0-9]{6})$/); if (!m) return false; if (DU.role) return true; const s = store.get(K_DUO), c = m[1].toUpperCase(); openDuo(c); if (duoLive() && s && s.code === c) duoResume(); return true; }
+window.addEventListener('hashchange', duoHash);
+if (!duoHash() && duoLive() && store.get(K_DUO)) { openDuo(); duoResume(); }
   </script>
 </body>
 </html>
