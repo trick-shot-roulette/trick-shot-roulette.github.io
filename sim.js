@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* 酒詭對飲：聰明玩家模擬器
- * 用法：node sim.js [index.html 路徑] [局數] [腦霧 2 秒能點幾下]
+ * 用法：node sim.js [index.html 路徑] [局數] [腦霧 5 秒能把玩家醉意點掉幾下]
  * 直接讀取網站裡的規則引擎，所以改了數值後重跑就會反映。
  * 聰明玩家只用「看得到的資訊」：候補有哪幾款、已公開的杯子，不會偷看酒杯。 */
 const fs = require('fs');
@@ -10,9 +10,9 @@ function load(file) {
   return new Function(s.slice(a, b) + ';return {E,CARDS,CARD_ORDER,TRICKS,FINALES,DODGE}')();
 }
 /* 可調的個性：dealer＝灌莊家的重視度、risk＝怕醉的程度、card＝捨不得用牌的程度 */
-const DEF = { dealer: 80, risk: 70, card: 1.8, taps: 10, aim: null };   // aim：轉盤停在想要顏色的機率 [醉意 ≤25%, ≤50%, ≤75%, >75%]，null＝純運氣 50%
-const COST = { inspect: 0.6, bothHands: 1, demonBlessing: 3, chaosBell: 2, pukeKiss: 5, brainFog: 6, heavenCard: 1.2 };
-const KEEP = ['bothHands', 'chaosBell', 'inspect', 'heavenCard', 'demonBlessing', 'brainFog', 'pukeKiss'];   // 由便宜到珍貴
+const DEF = { dealer: 80, risk: 70, card: 1.8, taps: 8, aim: null };   // aim：轉盤停在想要顏色的機率 [醉意 ≤25%, ≤50%, ≤75%, >75%]，null＝純運氣 50%
+const COST = { inspect: 0.6, bothHands: 1, demonBlessing: 3, chaosBell: 2, pukeKiss: 5, brainFog: 6, heavenCard: 1.2, contract: 1.5, demonFluid: 3 };
+const KEEP = ['bothHands', 'chaosBell', 'inspect', 'heavenCard', 'contract', 'demonBlessing', 'demonFluid', 'brainFog', 'pukeKiss'];   // 由便宜到珍貴
 
 function makeBot({ E, DODGE }, W) {
   const aimOf = g => { const r = g.P.cur / Math.max(1, g.P.cap); return W.aim ? W.aim[r <= 0.25 ? 0 : r <= 0.5 ? 1 : r <= 0.75 ? 2 : 3] : 0.5; };
@@ -45,8 +45,8 @@ function makeBot({ E, DODGE }, W) {
   const usable = (g, id) => g.hand.includes(id) && !E.cardError(g, id);
   const price = (g, id) => W.card * COST[id] + E.cardCost(g) / 60;
   /* 在目前資訊下，最好的收尾方式（雙手／鈴／嘔吐之吻／腦霧的組合與選杯） */
-  function finish(g, ws, bless) {
-    const R = g.R, open = E.openCups(g), kinds = [null, 'bothHands', 'chaosBell', 'pukeKiss'].filter(k => !k || usable(g, k));
+  function finish(g, ws, bless, skip = -1) {   // skip：假設這杯被賣身契保留
+    const R = g.R, open = E.openCups(g).filter(i => i !== skip), must = E.keptCup(g), fluid = d => (d === 'kept' ? R.kept.src : E.drink(g, d).card) === 'demonFluid', kinds = [null, 'bothHands', 'chaosBell', 'pukeKiss'].filter(k => !k || (usable(g, k) && skip < 0));
     let best = { v: -1e9 };
     for (const fog of R.fog ? [false] : usable(g, 'brainFog') ? [false, true] : [false]) {
       const off = fog && !g.hellfire || R.cancelled, m = off ? 1 : E.mult(g), cap = E.concCap(g);
@@ -54,11 +54,12 @@ function makeBot({ E, DODGE }, W) {
       const base = (!off && E.has(g, 'hangover') ? 3 : 0) + (g.hellfire ? 1 : 0);
       const C = ws.map(w => w.map((d, i) => Math.max(-99, Math.min(cap, E.drink(g, d).conc * bless[i] * m))));
       for (const k of kinds) {
-        const n = k === 'bothHands' ? 2 : 1;
+        const n = k === 'bothHands' ? 2 : R.playerN;
         if (open.length < n) continue;
         let cost = (fog ? price(g, 'brainFog') : 0) + (k ? price(g, k) : 0);
         if (k === 'pukeKiss') cost += g.hand.filter(c => c !== 'pukeKiss').reduce((s, c) => s + W.card * COST[c] * 0.7, 0) + W.card * 2;
         for (const picks of combos(open, n)) {
+          if (must >= 0 && !picks.includes(must)) continue;
           const rest = open.filter(i => !picks.includes(i)), dn = k === 'chaosBell' ? [1, 2] : [1];
           let v = 0;
           for (const want of dn) {
@@ -66,10 +67,10 @@ function makeBot({ E, DODGE }, W) {
             const opts = need <= 0 ? [[]] : need >= rest.length ? [rest] : combos(rest, need);
             const val = o => {
               let t = 0;
-              for (const c of C) {
-                let p = 0, d = 0; for (const i of picks) p += c[i]; for (const i of R.grabbed) d += c[i]; for (const i of o) d += c[i];
+              for (let x = 0; x < C.length; x++) {
+                const c = C[x]; let p = 0, d = 0, own = 0; for (const i of picks) { p += c[i]; if (k === 'pukeKiss' && fluid(ws[x][i])) own += c[i]; } for (const i of R.grabbed) d += c[i]; for (const i of o) d += c[i];
                 const U = (a, b) => utility(g, a + base, rev ? -b : b, pc);
-                if (k === 'pukeKiss') { const q = DODGE[E.band(g)]; t += q ? q.p * U(E.calmed(g, Math.min(p, q.conc)), d) + (1 - q.p) * U(0, d + p) : U(0, d + p); }
+                if (k === 'pukeKiss') { const q = DODGE[E.band(g)]; t += q ? q.p * U(E.calmed(g, Math.min(p, q.conc)), d) + (1 - q.p) * U(E.calmed(g, own), d + p - own) : U(E.calmed(g, own), d + p - own); }
                 else if (k === 'bothHands') t += 0.33 * U(E.calmed(g, Math.trunc(p / 2)), d) + 0.67 * U(E.calmed(g, p), d);
                 else t += U(E.calmed(g, p), d);
               }
@@ -111,6 +112,13 @@ function makeBot({ E, DODGE }, W) {
         const w = as('water'), h = as('spirit'), q = aimOf(g), v = q * Math.max(w, h) + (1 - q) * Math.min(w, h) - price(g, 'heavenCard');
         if (v > best.v) best = { v, use: 'heavenCard', cup: i, water: (w >= h) === (Math.random() < q) };
       }
+      if (usable(g, 'contract')) for (const i of open) {   // 保留：少一杯風險，下回合多一張牌與低濃度的酒
+        const rest = open.filter(x => x !== i), need = Math.max(0, R.dealerN - R.grabbed.length), o = need ? rest.map(x => [x]) : [[]], rev = E.has(g, 'reversal'), base = (E.has(g, 'hangover') ? 3 : 0) + (g.hellfire ? 1 : 0);
+        const vs = o.map(q => ws.reduce((s, w) => { const d = [...R.grabbed, ...q].reduce((a, x) => a + E.conc(g, w[x], bl[x]), 0); return s + utility(g, base, rev ? -d : d, g.P.cur); }, 0) / ws.length);
+        const v = (R.fog ? Math.max(...vs) : vs.reduce((a, b) => a + b, 0) / vs.length) + 1 - price(g, 'contract'); if (v > best.v) best = { v, use: 'contract', cup: i };
+      }
+      if (best.end && usable(g, 'demonFluid') && (g.hellfire > 1 || E.ratio(g) > 0.5))
+        best = { use: 'demonFluid', opt: R.tricks.slice().sort((a, b) => this.badTrick(g, b) - this.badTrick(g, a)).find(t => this.badTrick(g, t) >= 4) || 'reversal' };
       /* 先查驗再決定要不要祝福：手上有祝福時，把烈酒找出來更值錢 */
       if (best.end && ws.length > 1 && usable(g, 'inspect') && usable(g, 'demonBlessing') && g.hand.some(c => ['bothHands', 'chaosBell', 'pukeKiss', 'brainFog'].includes(c)))
         best = { use: 'inspect', cup: open.find(i => !R.cups[i].shown) };
@@ -122,6 +130,7 @@ function makeBot({ E, DODGE }, W) {
       return opts.slice().sort((a, b) => (avg(b) - avg(a)) * (rev ? -1 : 1)).slice(0, n);
     },
     badTrick(g, t) {
+      if (E.banned(g, t)) return 0;
       const h = g.hand, power = h.includes('pukeKiss') || (h.includes('demonBlessing') && h.includes('bothHands')), tight = g.P.cur / g.P.cap > 0.6;
       return { challenger: 5, reversal: 4, hangover: 3, hellTax: h.length > 2 ? 3 : 1, lock: h.length > 2 ? 3 : 1, wild: h.length > 3 ? 2 : 0, whisper: 5,
         finalCup: 2, arrogance: power ? 0 : tight ? 5 : 2, double: power ? 0 : tight ? 4 : 1, triple: power ? 0 : tight ? 5 : 2, sober: 0, heavenHell: 0 }[t] || 0;
@@ -159,7 +168,7 @@ function play(X, W) {
         while (g.phase === 'cards') {
           if (acts++ === grabAt && R.grab) grab();
           const a = B.next(g);
-          if (a.use) { need(E.useCard(g, g.hand.indexOf(a.use), a.cup, a.water) !== null, '用牌 ' + a.use); if (a.use === 'demonBlessing') blessed++; if (a.use === 'heavenCard') st.combo['用罪裁之秤'] = (st.combo['用罪裁之秤'] || 0) + 1; continue; }
+          if (a.use) { need(E.useCard(g, g.hand.indexOf(a.use), a.cup, a.use === 'demonFluid' ? a.opt : a.water) !== null, '用牌 ' + a.use); if (a.use === 'demonBlessing') blessed++; if (a.use === 'contract') R.plan = { picks: [a.cup] }; const nm = { heavenCard: '用罪裁之秤', contract: '用賣身契', demonFluid: '用惡魔的體液' }[a.use]; if (nm) st.combo[nm] = (st.combo[nm] || 0) + 1; continue; }
           const tag = [blessed ? '祝福' : '', a.end.fog || R.fog ? '腦霧' : '', { bothHands: '雙手', chaosBell: '鈴', pukeKiss: '嘔吐之吻' }[a.end.k] || ''].filter(Boolean).join('＋');
           if (a.end.fog) { need(E.useCard(g, g.hand.indexOf('brainFog')) !== null, '腦霧'); g.P.cur = Math.max(0, g.P.cur - W.taps); st.combo['含腦霧'] = (st.combo['含腦霧'] || 0) + 1; R.tag = tag; }
           const again = a.end.fog ? B.finish(g) : a.end;
