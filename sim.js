@@ -20,7 +20,7 @@ function makeBot({ E, DODGE }, W) {
   function worlds(g) {
     const R = g.R, left = R.pool.slice(), res = [], seen = new Set();
     const known = R.cups.map(c => c.shown || c.bless > 0);
-    const orig = c => c.was ? (c.was.known ? c.was.d : null) : c.d;   // 被罪裁之羽換掉、原本沒公開的酒仍是未知
+    const orig = c => c.was ? (c.was.known ? c.was.d : null) : c.d;   // 被罪裁之秤換掉、原本沒公開的酒仍是未知
     R.cups.forEach((c, i) => { if (known[i] && orig(c)) left.splice(left.indexOf(orig(c)), 1); });
     const rec = (i, cur, rest) => {
       if (i === R.cups.length) { const k = cur.join(); if (!seen.has(k)) { seen.add(k); res.push(cur.slice()); } return; }
@@ -159,7 +159,7 @@ function play(X, W) {
         while (g.phase === 'cards') {
           if (acts++ === grabAt && R.grab) grab();
           const a = B.next(g);
-          if (a.use) { need(E.useCard(g, g.hand.indexOf(a.use), a.cup, a.water) !== null, '用牌 ' + a.use); if (a.use === 'demonBlessing') blessed++; if (a.use === 'heavenCard') st.combo['用罪裁之羽'] = (st.combo['用罪裁之羽'] || 0) + 1; continue; }
+          if (a.use) { need(E.useCard(g, g.hand.indexOf(a.use), a.cup, a.water) !== null, '用牌 ' + a.use); if (a.use === 'demonBlessing') blessed++; if (a.use === 'heavenCard') st.combo['用罪裁之秤'] = (st.combo['用罪裁之秤'] || 0) + 1; continue; }
           const tag = [blessed ? '祝福' : '', a.end.fog || R.fog ? '腦霧' : '', { bothHands: '雙手', chaosBell: '鈴', pukeKiss: '嘔吐之吻' }[a.end.k] || ''].filter(Boolean).join('＋');
           if (a.end.fog) { need(E.useCard(g, g.hand.indexOf('brainFog')) !== null, '腦霧'); g.P.cur = Math.max(0, g.P.cur - W.taps); st.combo['含腦霧'] = (st.combo['含腦霧'] || 0) + 1; R.tag = tag; }
           const again = a.end.fog ? B.finish(g) : a.end;
