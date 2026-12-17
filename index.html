@@ -606,7 +606,7 @@ const CHANGE = { normal: [80, 80], rich: [150, 75], hell: [210, 140] };
 /* 抽到三倍狂歡時，雙倍歡樂一起出現的獨立機率 */
 const SIX_ODDS = { normal: 0.01, hell: 0.05 };
 const DUP_CARDS = ['bothHands', 'inspect', 'chaosBell'];   // 可能加倍獲得的牌
-const HAND_LIMIT = 7, REQUIEM_HAND = 4;   // 手牌上限；鎮魂曲可自選的張數
+const HAND_LIMIT = 7, REQUIEM_HAND = 3, CALM_ROUNDS = 3;   // 手牌上限；鎮魂曲可加選的張數、喝酒醉意減半的回合數（g.calm 存剩餘回合）
 const PUKE_TWO = 0.35;   // 用過嘔吐之吻的下回合，查驗變成兩張的機率
 const HELL_ROUNDS = 3, HELL_CAP = 50;   // 地獄火號哭時：持續回合數（含進入當回合）與莊家上限加成；g.hellfire 存剩餘回合
 const WATER = -3;   // 喝水的醉意變化
@@ -626,7 +626,7 @@ const CONC_CAP = [99, 91, 83, 75];   // 單杯濃度上限，依莊家醉意區�
 const DODGE = [null, null, { p: 0.1, conc: 15 }, { p: 0.2, conc: 30 }];   // 惡魔閃避嘔吐之吻，依莊家醉意區間
 const HELL_REWARD = 150, HELL_CLEAR = 300;   // 地獄火期間每回合的存活獎勵；撐過最後一回合的特殊獎勵
 const COIN_CAP = 999;
-const BASE_CAP = { P: 70, D: 200 };   // 雙方的基礎醉意上限（也是終局醉意值）
+const BASE_CAP = { P: 75, D: 200 };   // 雙方的基礎醉意上限（也是終局醉意值）
 /* 惡魔搶杯 %：依莊家醉意區間；secs 對應 GRAB_SECS 各區間的機率，區間內各秒機率相同 */
 const GRAB_SECS = [[3, 5], [6, 10], [11, 15], [16, 20]];
 const GRAB = [
@@ -755,7 +755,7 @@ const E = {
     let f = 0;
     for (const k of g.pending) {
       g.done[k] = true; R.finales.push(k); f += FINALES[k].tricks;
-      if (k === 'requiem') { g.hand = ['inspect']; g.stash = null; g.tempHand = false; }
+      if (k === 'requiem') { g.calm = CALM_ROUNDS; R.notes.push(`🎻 接下來 ${CALM_ROUNDS} 回合，玩家喝酒增加的醉意減半。`); }
       if (k === 'lament') {
         const before = g.P.cap;
         g.P.cap = g.P.fin = Math.floor(g.P.cap - (g.P.cap - g.P.cur) / 4);
@@ -806,8 +806,8 @@ const E = {
   confirmRequiem(g, counts) {
     const hand = [];
     CARD_ORDER.forEach(c => { for (let i = 0; i < (counts[c] || 0); i++) hand.push(c); });
-    if (hand.length > REQUIEM_HAND || new Set(hand).size !== hand.length || !hand.includes('inspect')) return false;
-    g.hand = hand; E.confiscate(g); E.toDiscardOrPool(g);
+    if (hand.length > REQUIEM_HAND || new Set(hand).size !== hand.length) return false;
+    g.hand = g.hand.concat(hand); E.confiscate(g); E.toDiscardOrPool(g);
     return true;
   },
   confiscate(g) {
@@ -1110,6 +1110,8 @@ const E = {
     R.playerPicks = p.slice().sort(); R.dealerPicks = d.slice().sort();
     return E.toSettle(g);
   },
+  /** 鎮魂曲期間，喝酒增加的醉意減半（不足 1 捨去；減醉意的水不受影響） */
+  calmed(g, p) { return g.calm && p > 0 ? Math.floor(p / 2) : p; },
   toSettle(g) {
     const R = g.R;
     if (R.dealerPicks.length < R.dealerN) return false;
@@ -1120,7 +1122,7 @@ const E = {
     if (halved) p = Math.trunc(p / 2);
     if (R.puke && R.dodge) p = Math.min(p, R.dodge);
     const fed = R.puke && !R.dodge;   // 成功餵給莊家
-    const pUp = (fed ? 0 : p) + (E.has(g, 'hangover') ? 3 : 0) + (g.hellfire ? 1 : 0);
+    const pUp = (fed ? 0 : E.calmed(g, p)) + (E.has(g, 'hangover') ? 3 : 0) + (g.hellfire ? 1 : 0);
     let dUp = d + (fed ? p : 0);
     if (E.has(g, 'reversal')) dUp = -dUp;
     R.settle = { pFrom: g.P.cur, dFrom: g.D.cur, raw, p, d, halved, pUp, dUp, pTo: Math.max(0, g.P.cur + pUp), dTo: Math.max(0, g.D.cur + dUp), capDown: E.has(g, 'challenger') && p <= d, coins: E.reward(g) * E.mult(g) };
@@ -1158,6 +1160,7 @@ const E = {
     else if (f === 'hellfire' && D.cur > D.fin + HELL_ENTER) { const b = D.cur; D.cur = D.fin + HELL_ENTER; out.push(`🌋 莊家醉意 ${b} → ${D.cur}。`); }
     else if (!f && g.finalCup && !g.hellfire && D.cur >= D.fin) { D.cur = D.fin - 10; out.push(`👑 最後億杯發動：莊家醉意值降至 ${D.cur}。`); }
     if (g.finalCup && --g.finalCup === 0) { D.cap -= 10; out.push(`👑 最後億杯結束，莊家醉意值上限回到 ${D.cap}。`); }
+    if (g.calm && --g.calm === 0) out.push('🎻 鎮魂曲結束，玩家喝酒的醉意不再減半。');
     if (g.hellfire && --g.hellfire === 0) {
       D.cap -= HELL_CAP; out.push(`🌋 地獄火號哭時結束，莊家醉意值上限回到 ${D.cap}，玩家不再空腹。`);
       if (D.cur > D.cap) { const b = D.cur; D.cur = Math.max(0, D.cap - (b - D.cap)); out.push(`😈 莊家醉意超出上限 ${b - D.cap}，反彈扣回：${b} → ${D.cur}。`); }
@@ -1183,7 +1186,7 @@ const store = {
   del(k) { try { localStorage.removeItem(k); } catch (e) { /* 同上 */ } }
 };
 let G = null, drinks = null, fogMode = 'spec', muted = !!store.get(K_MUTE);
-const freshUI = () => ({ sel: null, target: null, picks: [], discard: [], keep: null, peek: false, req: { inspect: 1 }, drankP: [], drankD: [] });
+const freshUI = () => ({ sel: null, target: null, picks: [], discard: [], keep: null, peek: false, req: {}, drankP: [], drankD: [] });
 let U = freshUI();
 
 /* ---------- 音效 ---------- */
@@ -1307,7 +1310,8 @@ function openStatus(i) {
 function closeStatus() { $('info-modal').classList.add('hidden'); }
 /** 終局與用牌狀態的說明 */
 const STATUS = {
-  requiem: '玩家醉意降到上限 −5，手牌清空後自選最多 4 張，每種一張。',
+  requiem: `玩家醉意降到上限 −5，保留手牌，再自選最多 ${REQUIEM_HAND} 張，每種一張。`,
+  calm: '玩家喝酒增加的醉意減半，不足 1 捨去。宿醉、空腹的額外醉意不減。',
   lament: '莊家醉意降到上限 −30，玩家醉意上限降低（剩餘空間少四分之一）。',
   hellfire: () => [`莊家上限 +${HELL_CAP}，每回合 ${FINALES.hellfire.tricks} 種把戲。`, `玩家每回合固定獲得一張查驗，${Math.round(TUNE.hellDiscard * 100)}% 機率隨機丟一張牌，手牌有 ${Math.round(TUNE.shuffle * 100)}% 機率被亂洗。`, `腦霧有 ${Math.round(TUNE.fogFail * 100)}% 機率擋不住把戲。`, `存活獎勵 ${HELL_REWARD} 金幣，撐過最後一回合拿 ${HELL_CLEAR}。`],
   hungry: '玩家每回合醉意額外 +1。',
@@ -1328,6 +1332,7 @@ function renderHUD() {
   bar('demon-intox-bar', D.cur / (G.finalCup ? D.fin : D.cap)); bar('player-intox-bar', P.cap ? P.cur / P.cap : 1);
   const b = [], R = G.R, add = (txt, c, desc) => { statusInfo.push({ txt, desc }); b.push(`<button onclick="openStatus(${statusInfo.length - 1})" class="px-2 py-1 rounded-lg text-xs font-bold border active:scale-95" style="color:${c};border-color:${c}66;background:${c}1a">${txt}</button>`); };
   statusInfo = [];
+  if (G.calm) add(`🎻 醉意減半 剩${G.calm}`, '#b8ff00', STATUS.calm);
   if (G.finalCup) add(`👑 最後億杯 剩${G.finalCup}`, '#ffd700', TRICKS.finalCup.desc);
   if (G.hellfire) { add(`🌋 地獄火 剩${G.hellfire}`, '#ff5c74', STATUS.hellfire()); add('🍽️ 空腹', '#ff5c74', STATUS.hungry); }
   R.finales.filter(f => f !== 'hellfire').forEach(f => add(`${FINALES[f].icon} ${FINALES[f].name}`, '#ff5c74', STATUS[f]));
@@ -1339,7 +1344,7 @@ function renderHUD() {
 }
 function renderPool() {
   const R = G.R, show = R.pool.length && !['finale', 'requiem', 'discard', 'drank', 'settle', 'over'].includes(G.phase);
-  $('hand-panel').classList.toggle('hidden', ['finale', 'requiem', 'over'].includes(G.phase));
+  $('hand-panel').classList.toggle('hidden', ['finale', 'over'].includes(G.phase));
   $('hand-panel').classList.toggle('mini', !['cards', 'discard', 'keep'].includes(G.phase));
   $('current-pool-panel').classList.toggle('hidden', !show);
   if (!show) return;
@@ -1378,7 +1383,7 @@ const cups = html => `<div class="cups grid gap-2" style="grid-template-columns:
 const STAGES = {
   finale() {
     const txt = {
-      requiem: '玩家醉意降到上限 −5。手牌清空，自選最多 4 張，每種一張。莊家觸發一種把戲。',
+      requiem: `玩家醉意降到上限 −5。保留手牌，再自選最多 ${REQUIEM_HAND} 張。接下來 ${CALM_ROUNDS} 回合，玩家喝酒增加的醉意減半。莊家觸發一種把戲。`,
       lament: '莊家醉意降到上限 −30，觸發兩種把戲。玩家上限降低。',
       hellfire: '玩家醉意減半、上限重設、沒收兩張牌。接下來 3 回合：莊家上限 +50、每回合三種把戲；玩家每回合固定拿一張查驗、50% 丟一張牌、醉意額外 +1，手牌有 10% 機率被亂洗。最後億杯隨即結束。'
     };
@@ -1388,13 +1393,13 @@ const STAGES = {
   },
   requiem() {
     const n = CARD_ORDER.reduce((s, c) => s + (U.req[c] || 0), 0);
-    return stageHTML('玩家', '選擇你的手牌', `最多 ${REQUIEM_HAND} 張，每種一張，一定有查驗。`,
+    return stageHTML('玩家', '加選手牌', `原本的手牌保留，再選最多 ${REQUIEM_HAND} 張，每種一張。`,
       `<div class="space-y-1">${CARD_ORDER.map(c => `<div class="flex items-center gap-3 rounded-xl bg-black/40 border border-white/10 px-2.5 py-1">
         <span class="text-xl">${CARDS[c].icon}</span><div class="flex-1"><div class="font-bold text-white leading-tight">${CARDS[c].name}</div><div class="text-xs text-gray-400">所需醉意 ${E.cardReq(G, c)}</div></div>
-        <button class="step" aria-label="減少${CARDS[c].name}" onclick="go.req('${c}',-1)" ${(U.req[c] || 0) <= (c === 'inspect' ? 1 : 0) ? 'disabled' : ''}>−</button>
+        <button class="step" aria-label="減少${CARDS[c].name}" onclick="go.req('${c}',-1)" ${(U.req[c] || 0) <= 0 ? 'disabled' : ''}>−</button>
         <span class="font-mono-tech text-xl w-6 text-center">${U.req[c] || 0}</span>
         <button class="step" aria-label="增加${CARDS[c].name}" onclick="go.req('${c}',1)" ${n >= REQUIEM_HAND || U.req[c] ? 'disabled' : ''}>＋</button></div>`).join('')}</div>`,
-      btn('lime', `確定手牌（${n} / ${REQUIEM_HAND}）`, 'go.reqOk()'));
+      btn('lime', `確定加選（${n} / ${REQUIEM_HAND}）`, 'go.reqOk()'));
   },
   discard() {
     const need = G.hand.length - HAND_LIMIT;
@@ -1460,6 +1465,7 @@ const STAGES = {
     if (R.bothHands) why.push(s.halved ? `🙌 雙手減半：玩家 ${s.raw} → ${s.p}` : '🙌 雙手減半沒有觸發');
     if (R.puke && R.dodge) why.push(`💨 惡魔閃開了嘔吐之吻：玩家自己喝，濃度 ${s.raw}${s.p < s.raw ? ` → ${s.p}` : ''}`);
     else if (R.puke) why.push(`💋 嘔吐之吻：玩家的 ${s.p} 轉嫁給莊家${G.solo ? '' : '，記得用嘴餵'}`);
+    if (G.calm && !(R.puke && !R.dodge) && s.p > 0) why.push(`🎻 鎮魂曲：玩家喝的醉意減半 ${s.p} → ${E.calmed(G, s.p)}`);
     if (E.has(G, 'hangover')) why.push('🤕 宿醉：玩家額外 +3'); if (G.hellfire) why.push('🍽️ 空腹：玩家額外 +1'); if (E.has(G, 'reversal')) why.push('🔄 顛倒是非：莊家的醉意值減少');
     if (E.has(G, 'challenger')) why.push(s.capDown ? '🥊 玩家沒有喝得比莊家烈，結算後上限 −10' : '🥊 玩家喝得比莊家烈，上限不變');
     const row = (n, c, cur, up, to) => `<div class="sumbox"><div><b style="color:${c}">${n}</b> ${sign(up)}</div><div>應為 <b class="font-mono-tech text-xl text-white">${to}</b> ${cur === to ? '✅' : `<span class="text-[#ffd700]">現在 ${cur}</span>`}</div></div>`;
@@ -1780,7 +1786,7 @@ function openRulesModal() {
     sec('惡魔搶杯', ul(['輪到玩家行動時，惡魔有機率開始倒數。時間到玩家還沒選杯，惡魔就先拿走酒杯', '被搶走的酒杯不能再用酒詭牌，其他照常', '正在用的牌會中斷，不消耗，可以重新用', '用了腦霧，這回合就不會再搶；已經搶走的不算']) +
       oddsTable(['莊家醉意', ...BANDS], [['搶杯', ...GRAB.map(x => x.p + '%')], ...GRAB_SECS.map((r, i) => [r.join('–') + ' 秒', ...GRAB.map(x => x.secs[i] + '%')]), ['有提示', ...GRAB.map(x => x.hint + '%')], ['提示時顯示倒數', ...GRAB.map(x => x.clock + '%')]])) +
     sec('酒局把戲', Object.values(TRICKS).map(t => item(t)).join('')) +
-    sec('終局', ul(['每種終局一場一次，結算時依醉意離終局值的差距判定', '<b>鎮魂曲雙重奏</b>（玩家）：醉意降到上限 −5，手牌清空後自選最多 4 張、每種一張，莊家發動一種把戲', '<b>輓歌徹夜迴響</b>（莊家）：醉意降到上限 −30，發動兩種把戲，玩家剩餘空間少四分之一']) +
+    sec('終局', ul(['每種終局一場一次，結算時依醉意離終局值的差距判定', '<b>鎮魂曲雙重奏</b>（玩家）：醉意降到上限 −5，保留手牌並加選最多 3 張、每種一張；接下來 3 回合喝酒增加的醉意減半。莊家發動一種把戲', '<b>輓歌徹夜迴響</b>（莊家）：醉意降到上限 −30，發動兩種把戲，玩家剩餘空間少四分之一']) +
       oddsTable(['玩家離終局值', '鎮魂曲'], oddsRows('requiem')) +
       oddsTable(['莊家離終局值', '輓歌', '地獄火'], oddsRows('lament').map(r => [r[0], r[1], oddsRows('hellfire').find(x => x[0] === r[0])[1]]).concat([`超過上限 ${BUST_NEAR} 以內`, `超過上限多於 ${BUST_NEAR}`].map((t, i) => ['第一次爆表，' + t, BUST_ODDS.lament[i] + '%', BUST_ODDS.hellfire[i] + '%']))) +
       ul(['莊家醉意到終局值 −30 以上，每回合結算都會判定', '最後億杯期間是地獄火，其他時候是輓歌。最後億杯的上限是終局值 +10，在這之間還不算爆表，但必定進地獄火', '莊家第一次爆表時照表判定，沒進終局就輸；那種終局已經發生過，或是第二次爆表，也直接輸']) +

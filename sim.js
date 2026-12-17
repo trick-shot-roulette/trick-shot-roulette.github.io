@@ -69,9 +69,9 @@ function makeBot({ E, DODGE }, W) {
               for (const c of C) {
                 let p = 0, d = 0; for (const i of picks) p += c[i]; for (const i of R.grabbed) d += c[i]; for (const i of o) d += c[i];
                 const U = (a, b) => utility(g, a + base, rev ? -b : b, pc);
-                if (k === 'pukeKiss') { const q = DODGE[E.band(g)]; t += q ? q.p * U(Math.min(p, q.conc), d) + (1 - q.p) * U(0, d + p) : U(0, d + p); }
-                else if (k === 'bothHands') t += 0.33 * U(Math.trunc(p / 2), d) + 0.67 * U(p, d);
-                else t += U(p, d);
+                if (k === 'pukeKiss') { const q = DODGE[E.band(g)]; t += q ? q.p * U(E.calmed(g, Math.min(p, q.conc)), d) + (1 - q.p) * U(0, d + p) : U(0, d + p); }
+                else if (k === 'bothHands') t += 0.33 * U(E.calmed(g, Math.trunc(p / 2)), d) + 0.67 * U(E.calmed(g, p), d);
+                else t += U(E.calmed(g, p), d);
               }
               return t / C.length;
             };
@@ -136,7 +136,7 @@ function play(X, W) {
     const R = g.R, need = (ok, m) => { if (!ok) throw Error(m + '｜' + g.phase); };
     switch (g.phase) {
       case 'finale': R.finales.forEach(f => st.fin[f] = 1); E.afterFinale(g); break;
-      case 'requiem': need(E.confirmRequiem(g, { inspect: 1, demonBlessing: 1, pukeKiss: 1, brainFog: 1 }), '鎮魂曲'); break;
+      case 'requiem': need(E.confirmRequiem(g, { demonBlessing: 1, pukeKiss: 1, brainFog: 1 }), '鎮魂曲'); break;
       case 'discard': { const idx = g.hand.map((c, i) => i).sort((a, b) => KEEP.indexOf(g.hand[a]) - KEEP.indexOf(g.hand[b])); need(E.discard(g, idx.slice(0, g.hand.length - 7)), '丟牌'); break; }
       case 'pool': {
         const safe = () => R.pool.some(d => E.conc(g, d) <= 2), strong = () => R.pool.some(d => E.conc(g, d) >= 5);
