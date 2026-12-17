@@ -10,16 +10,17 @@ function load(file) {
   return new Function(s.slice(a, b) + ';return {E,CARDS,CARD_ORDER,TRICKS,FINALES,DODGE}')();
 }
 /* 可調的個性：dealer＝灌莊家的重視度、risk＝怕醉的程度、card＝捨不得用牌的程度 */
-const DEF = { dealer: 80, risk: 70, card: 1.8, taps: 10 };
+const DEF = { dealer: 80, risk: 70, card: 1.8, taps: 10, aim: null };   // aim：轉盤停在想要顏色的機率 [醉意 ≤25%, ≤50%, ≤75%, >75%]，null＝純運氣 50%
 const COST = { inspect: 0.6, bothHands: 1, demonBlessing: 3, chaosBell: 2, pukeKiss: 5, brainFog: 6, heavenCard: 1.2 };
 const KEEP = ['bothHands', 'chaosBell', 'inspect', 'heavenCard', 'demonBlessing', 'brainFog', 'pukeKiss'];   // 由便宜到珍貴
 
 function makeBot({ E, DODGE }, W) {
+  const aimOf = g => { const r = g.P.cur / Math.max(1, g.P.cap); return W.aim ? W.aim[r <= 0.25 ? 0 : r <= 0.5 ? 1 : r <= 0.75 ? 2 : 3] : 0.5; };
   /* 依公開資訊列出所有可能的酒杯排列 */
   function worlds(g) {
     const R = g.R, left = R.pool.slice(), res = [], seen = new Set();
     const known = R.cups.map(c => c.shown || c.bless > 0);
-    const orig = c => c.was ? (c.was.known ? c.was.d : null) : c.d;   // 被天堂地獄換掉、原本沒公開的酒仍是未知
+    const orig = c => c.was ? (c.was.known ? c.was.d : null) : c.d;   // 被罪裁之羽換掉、原本沒公開的酒仍是未知
     R.cups.forEach((c, i) => { if (known[i] && orig(c)) left.splice(left.indexOf(orig(c)), 1); });
     const rec = (i, cur, rest) => {
       if (i === R.cups.length) { const k = cur.join(); if (!seen.has(k)) { seen.add(k); res.push(cur.slice()); } return; }
@@ -107,7 +108,8 @@ function makeBot({ E, DODGE }, W) {
       }
       if (usable(g, 'heavenCard')) for (const i of open) {
         const as = d => finish(g, ws.map(w => w.map((x, k) => k === i ? d : x)), bl).v;
-        const v = (as('water') + as('spirit')) / 2 - price(g, 'heavenCard'); if (v > best.v) best = { v, use: 'heavenCard', cup: i };
+        const w = as('water'), h = as('spirit'), q = aimOf(g), v = q * Math.max(w, h) + (1 - q) * Math.min(w, h) - price(g, 'heavenCard');
+        if (v > best.v) best = { v, use: 'heavenCard', cup: i, water: (w >= h) === (Math.random() < q) };
       }
       /* 先查驗再決定要不要祝福：手上有祝福時，把烈酒找出來更值錢 */
       if (best.end && ws.length > 1 && usable(g, 'inspect') && usable(g, 'demonBlessing') && g.hand.some(c => ['bothHands', 'chaosBell', 'pukeKiss', 'brainFog'].includes(c)))
@@ -157,7 +159,7 @@ function play(X, W) {
         while (g.phase === 'cards') {
           if (acts++ === grabAt && R.grab) grab();
           const a = B.next(g);
-          if (a.use) { need(E.useCard(g, g.hand.indexOf(a.use), a.cup) !== null, '用牌 ' + a.use); if (a.use === 'demonBlessing') blessed++; if (a.use === 'heavenCard') st.combo['用天堂地獄'] = (st.combo['用天堂地獄'] || 0) + 1; continue; }
+          if (a.use) { need(E.useCard(g, g.hand.indexOf(a.use), a.cup, a.water) !== null, '用牌 ' + a.use); if (a.use === 'demonBlessing') blessed++; if (a.use === 'heavenCard') st.combo['用罪裁之羽'] = (st.combo['用罪裁之羽'] || 0) + 1; continue; }
           const tag = [blessed ? '祝福' : '', a.end.fog || R.fog ? '腦霧' : '', { bothHands: '雙手', chaosBell: '鈴', pukeKiss: '嘔吐之吻' }[a.end.k] || ''].filter(Boolean).join('＋');
           if (a.end.fog) { need(E.useCard(g, g.hand.indexOf('brainFog')) !== null, '腦霧'); g.P.cur = Math.max(0, g.P.cur - W.taps); st.combo['含腦霧'] = (st.combo['含腦霧'] || 0) + 1; R.tag = tag; }
           const again = a.end.fog ? B.finish(g) : a.end;
