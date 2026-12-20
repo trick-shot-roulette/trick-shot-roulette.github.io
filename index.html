@@ -2040,10 +2040,9 @@ const DUO = {
     inspect: { conc: 1, req: 0, aim: true, desc: '偷看一杯酒，50% 再多看另一杯。只有你看得到。' },
     bothHands: { conc: 1, req: 0, desc: '這回合喝 2 杯，33% 總濃度減半。兩個人都用時要拔河，輸的人只能喝一杯，牌照樣消耗。' },
     heavenCard: { conc: 1, req: 0, aim: true, desc: '選一杯轉轉盤：白色變成水，紅色變成生命之水（濃度 5）。' },
-    demonBlessing: { conc: 3, req: 0, aim: true, desc: '選一杯，濃度 ×2（最多 18），並讓你看到內容。' },
+    demonBlessing: { conc: 3, req: 0, aim: true, desc: '選一杯，濃度 ×2（最多 18），並讓你看到內容。對水沒有效果。' },
     chaosBell: { conc: 3, req: 0, desc: '用完牌後和對方拔河，贏了對方就要喝 2 杯，輸了沒有效果。兩個人都用時，輸的人喝 2 杯。牌都會消耗。' },
-    pukeKiss: { conc: 5, req: 14, desc: '你這回合選的酒，全部由對方喝掉。' },
-    brainFog: { conc: 5, req: 20, desc: '對方這回合喝哪杯，由你決定。' }
+    pukeKiss: { conc: 5, req: 14, desc: '你這回合選的酒，全部由對方喝掉。' }   // 腦霧和嘔吐之吻太像，連線對飲不放
   }
 };
 const CARDS_NAME = { heavenCard: '罪裁之秤', demonBlessing: '惡魔的祝福' };
@@ -2120,9 +2119,10 @@ const Duo = {
       const rest = S.cups.map((_, k) => k).filter(k => !S.cups[k].known[p]);
       if (rest.length && Duo.rnd() < DUO.PEEK2) { const j = rest[Duo.int(rest.length)]; see(j); pub += `，還瞄到 ${n(j)}`; msg += `，還瞄到 ${n(j)}`; }
     } else if (id === 'heavenCard' || id === 'demonBlessing') {
-      if (id === 'heavenCard') x.card = (water === undefined ? Duo.rnd() < 0.5 : !!water) ? 'water' : 'spirit'; else x.mul *= 2;
+      if (id === 'heavenCard') { x.card = (water === undefined ? Duo.rnd() < 0.5 : !!water) ? 'water' : 'spirit'; if (x.card === 'water') x.mul = 1; }   // 變成水就不保留祝福的倍數
+      else if (x.card !== 'water') x.mul *= 2;   // 祝福對水沒有效果
       see(cup); pub = `對 ${n(cup)}用了${CARDS_NAME[id]}`;
-      msg = id === 'heavenCard' ? `${n(cup)}變成了${x.card === 'water' ? '水' : '生命之水'}` : `${n(cup)}的濃度 ×2`;
+      msg = id === 'heavenCard' ? `${n(cup)}變成了${x.card === 'water' ? '水' : '生命之水'}` : x.card === 'water' ? `${n(cup)}是水，祝福沒有效果` : `${n(cup)}的濃度 ×2`;
     } else if (id === 'bothHands') { S.hands[p] = true; S.need[p] = 2; pub = '用了雙手，要喝 2 杯'; }
     else if (id === 'chaosBell') {
       S.bell[p] = true; pub = '搖響混亂之鈴';
@@ -2465,7 +2465,7 @@ function duoDraw() {
     if (V.mine && over > 0) body = list + head(`丟棄 ${over} 張手牌`, '手牌最多 ' + DUO.HAND + ' 張，在下方點選要丟的牌，丟完才能用牌。對方看不到你丟了什麼。') + gain + cups() + log
       + `<div class="actions">${opt('lime', `丟棄（已選 ${DU.drop.length} / ${over}）`, "duoAct({k:'drop',idxs:DU.drop.slice()})", DU.drop.length !== over)}</div>`;
     else body = list + (V.mine ? head(DU.aim ? `「${CARDS[s.id].name}」要用在哪一杯？` : '輪到你用牌', DU.aim ? '' : '點下面的手牌使用，張數不限，好了就按下方按鈕。') : head(`${esc(who)}正在用牌…`, V.first ? '等他用完就換你選杯。' : '等他用完就換你。'))
-      + gain + cups((c) => DU.aim && !(s.id === 'inspect' && c.see) ? 'duoAim' : '') + log
+      + gain + cups((c) => DU.aim && !(s.id === 'inspect' && c.see) && !(s.id === 'demonBlessing' && c.see && c.see.card === 'water') ? 'duoAim' : '') + log
       + (V.mine ? `<div class="actions">${DU.aim ? opt('ghost', '返回', 'duoSel(null)') : s ? '' : opt('lime', V.log.some(l => l.me) ? '用完了' : '不用牌', "duoAct({k:'done'})")}</div>` : '');
     if (V.mine && over <= 0 && s && !DU.aim) body += `<div class="duo-card"><b>${CARDS[s.id].icon} ${CARDS[s.id].name}</b><p>${DUO.CARDS[s.id].desc}</p>${s.err ? `<p style="color:#ff6b81">${s.err}</p>` : ''}<div class="actions">${opt('ghost', '返回', 'duoSel(null)')}${opt('main', '使用', 'duoUse()', !!s.err)}</div></div>`;
   } else if (V.phase === 'pick') {
@@ -2473,7 +2473,7 @@ function duoDraw() {
     body = list + head(V.choose ? `${forOpp ? `替${esc(who)}` : ''}選 ${n} 杯` : V.byOpp && V.forMe ? `🌫️ ${esc(who)}正在替你選杯…` : `等${esc(who)}選杯…`, sub) + cups(c => V.choose && c.owner < 0 ? 'duoPick' : '') + log
       + (V.choose ? `<div class="actions">${opt('main', '就是這杯'.replace('杯', n > 1 ? '兩杯' : '杯'), "duoAct({k:'pick',cups:DU.picks.slice()})", DU.picks.length !== n)}</div>` : '');
   } else if (V.phase === 'cheers' || V.phase === 'over') {
-    const row = p => { const r = V.res[p], mix = r.cups.some(i => V.cups[i].see.card === 'spirit'); return `<div class="duo-res ${p ? 'opp' : ''}"><b>${esc(V.names[p])}</b><div>${r.cups.length ? r.cups.map(i => `${duoIcon(V.cups[i].see.card)} ${esc(duoDrink(V.cups[i].see.card))} <b>${duoNum(Duo.conc(V.cups[i].see))}</b>`).join('<br>') : '這回合不用喝'}</div>${mix && !p ? `<small>生命之水：${esc([...new Set([duoDrink('pukeKiss'), duoDrink('brainFog')])].join('＋'))}${duoDrink('pukeKiss') === duoDrink('brainFog') ? '' : ' 各半'}</small>` : ''}${r.half ? '<small>🙌 雙手：總濃度減半</small>' : ''}<em>醉意 ${r.from} → ${r.to}</em></div>`; };
+    const row = p => { const r = V.res[p], mix = r.cups.some(i => V.cups[i].see.card === 'spirit'); return `<div class="duo-res ${p ? 'opp' : ''}"><b>${esc(V.names[p])}</b><div>${r.cups.length ? r.cups.map(i => `${duoIcon(V.cups[i].see.card)} ${esc(duoDrink(V.cups[i].see.card))} <b>${duoNum(Duo.conc(V.cups[i].see))}</b>`).join('<br>') : '這回合不用喝'}</div>${mix && !p ? `<small>生命之水：倒${esc(duoDrink('pukeKiss'))}（濃度 5）</small>` : ''}${r.half ? '<small>🙌 雙手：總濃度減半</small>' : ''}<em>醉意 ${r.from} → ${r.to}</em></div>`; };
     const T = { win: ['🏆', '你贏了！', `${esc(who)}先醉倒了。`], lose: ['🥴', '你醉倒了', `${esc(who)}獲勝。`], tie: ['🤝', '平手', '兩個人一起醉倒。'] }[V.over];
     if (V.phase === 'over') body = `<div class="text-center py-4"><div style="font-size:60px">${T[0]}</div><h2 class="text-3xl font-black text-white">${T[1]}</h2><p class="duo-p">${T[2]}</p></div><div class="duo-prep">共 ${V.round} 回合。你喝了 ${V.drunk[0]} 杯酒，${esc(who)}喝了 ${V.drunk[1]} 杯。<br>💧 先一起喝杯水，休息一下再開下一場。</div><div class="actions mt-3">${opt('main', '再來一場', "duoAct({k:'again'})")}</div>`;
     else body = head('乾杯！', '照下面倒酒，一起喝。') + `<div class="duo-two">${row(0)}${row(1)}</div>` + (V.cups.some(c => c.owner < 0) ? `<p class="duo-p">沒人喝的：${V.cups.filter(c => c.owner < 0).map(c => `${duoIcon(c.see.card)} ${esc(duoDrink(c.see.card))} ${duoNum(Duo.conc(c.see))}`).join('、')}</p>` : '') + log + `<div class="actions">${V.ack[0] ? `<p class="duo-p text-center w-full">等${esc(who)}喝完…</p>` : opt('lime', V.res[0].cups.length ? '喝完了' : '繼續', "duoAct({k:'ack'})")}</div>`;
