@@ -301,6 +301,19 @@
     .duo-opt { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; } .duo-opt label { font-size: 13px; color: #d9ccd5; } .duo-opt select { margin-top: 4px; }
     #duo-clock { font-size: 15px; font-weight: 900; color: #ffd700; min-width: 44px; text-align: center; } #duo-clock.hot { color: #ff3b5c; animation: duoHot .5s ease-in-out infinite alternate; }
     @keyframes duoHot { to { transform: scale(1.2); } }
+    .pt-board { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .pt-chip { min-width: 0; padding: 5px 8px; border-radius: 11px; border: 1px solid rgba(255,42,133,.45); background: rgba(255,42,133,.06); color: #fff; }
+    .pt-chip.me { border-color: rgba(184,255,0,.6); background: rgba(184,255,0,.07); } .pt-chip.now { box-shadow: 0 0 0 2px #ffd700; } .pt-chip.out { opacity: .45; }
+    .pt-chip > div { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; font-size: 13px; } .pt-chip b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pt-chip span { white-space: nowrap; color: #b9a9b4; font-size: 12px; } .pt-chip strong { font-size: 16px; color: #fff; }
+    .pt-chip i { display: block; height: 5px; margin: 3px 0 2px; border-radius: 9px; background: rgba(0,0,0,.5); overflow: hidden; } .pt-chip u { display: block; height: 100%; background: #ff2a85; transition: width .5s; } .pt-chip.me u { background: #b8ff00; }
+    .pt-chip small { display: block; font-size: 11px; color: #ffd700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pt-cups { grid-template-columns: repeat(4,minmax(0,1fr)); } .pt-cups .cup { min-height: 92px; padding: 10px 2px 6px; font-size: 13px; }
+    .pt-who { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; } .pt-who button { padding: 12px 8px; border-radius: 13px; border: 1px solid rgba(255,42,133,.6); background: rgba(255,42,133,.1); color: #fff; text-align: left; } .pt-who b { display: block; font-size: 16px; } .pt-who span { font-size: 12px; color: #cfc3cb; }
+    .pt-res { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .pt-bars { display: flex; flex-direction: column; gap: 6px; } .pt-bar { display: grid; grid-template-columns: 70px 1fr 34px; align-items: center; gap: 6px; font-size: 13px; color: #fff; } .pt-bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; } .pt-bar i { display: block; height: 14px; border-radius: 9px; background: rgba(255,255,255,.1); overflow: hidden; } .pt-bar u { display: block; height: 100%; background: #ff2a85; transition: width .15s; } .pt-bar.me u { background: #b8ff00; } .pt-bar b { color: #ffd700; text-align: right; }
+    .pt-wait { display: flex; flex-wrap: wrap; gap: 6px; } .pt-wait span { display: flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 99px; background: rgba(255,255,255,.08); color: #fff; font-size: 14px; } .pt-wait i { width: 8px; height: 8px; border-radius: 50%; }
+    .pt-rank { display: flex; flex-direction: column; gap: 6px; } .pt-rank li { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: rgba(255,255,255,.06); color: #fff; } .pt-rank li.me { outline: 2px solid #b8ff00; } .pt-rank span { font-size: 20px; font-weight: 900; color: #ffd700; } .pt-rank em { font-style: normal; font-size: 12px; color: #cfc3cb; }
+    .modes button:nth-child(3) { grid-column: span 2; border-color: rgba(255,215,0,.5); background: rgba(255,215,0,.08); }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
   </style>
 </head>
@@ -382,6 +395,7 @@
         <div class="modes">
           <button onclick="startGame(true)"><b>🤖 線上模式</b><span>對電腦惡魔，不用酒</span></button>
           <button onclick="openDuo()"><b>📱 連線對飲</b><span>兩支手機，和朋友輕鬆喝</span></button>
+          <button onclick="openParty()"><b>👥 多人對飲</b><span>3～8 人，每人一支手機</span></button>
         </div>
 
         <div id="setup-drinks-grid">
@@ -2241,13 +2255,13 @@ const DuoNet = {
   enc: new TextEncoder(), dec: new TextDecoder(), links: [], seen: new Set(), on: null, me: '', up: () => DuoNet.links.some(l => l.ready),
   str(s) { const b = DuoNet.enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; },
   pkt(h, b) { let n = b.length; const l = []; do { const d = n % 128; n = n >> 7; l.push(n ? d | 128 : d); } while (n); return new Uint8Array([h, ...l, ...b]); },
-  async open(code, me, on) {
+  async open(code, me, on, salt) {
     DuoNet.close(); DuoNet.me = me; DuoNet.on = on; const id = DuoNet.gen = {};
     const k = await crypto.subtle.importKey('raw', DuoNet.enc.encode(code), 'PBKDF2', false, ['deriveBits']);
-    const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: DuoNet.enc.encode('trick-shot-roulette-duo'), iterations: 60000 }, k, 384));
+    const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: DuoNet.enc.encode(salt || 'trick-shot-roulette-duo'), iterations: 60000 }, k, 384));
     const key = await crypto.subtle.importKey('raw', bits.slice(16), 'AES-GCM', false, ['encrypt', 'decrypt']);
     if (DuoNet.gen !== id) return;
-    DuoNet.key = key; DuoNet.topic = 'tsr-duo/' + [...bits.slice(0, 16)].map(x => x.toString(16).padStart(2, '0')).join('');
+    DuoNet.key = key; DuoNet.topic = (salt ? 'tsr-party/' : 'tsr-duo/') + [...bits.slice(0, 16)].map(x => x.toString(16).padStart(2, '0')).join('');
     DuoNet.links = DUO_HOSTS.map(url => ({ url, ready: false, ws: null, wait: 1000, at: 0 })); DuoNet.links.forEach(DuoNet.dial);
   },
   dial(l) {
@@ -2305,10 +2319,12 @@ const duoIcon = c => c === 'water' ? '💧' : c === 'spirit' ? '🔥' : CARDS[c]
 function duoSave() { if (DU.role) store.set(K_DUO, { role: DU.role, code: DU.code, me: DuoNet.me, guest: DU.guest, oppName: DU.oppName, S: DU.S, aid: DU.aid, at: Date.now() }); }
 
 function openDuo(code) {
+  let inParty = false; try { inParty = !!PT.role; } catch (e) { /* 多人模式還沒載入 */ }
+  if (inParty) return toast('你還在多人對飲的房間裡，先離開再開雙人房間');
   $('duo').classList.remove('hidden'); document.body.style.overflow = 'hidden';
   if (!DU.role) duoLobby(code || '');
 }
-function duoHide() { $('duo').classList.add('hidden'); document.body.style.overflow = ''; if (/^#duo/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); }
+function duoHide() { $('duo').classList.add('hidden'); document.body.style.overflow = ''; if (/^#(duo|party)/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); }
 function duoLobby(code) {
   const s = store.get(K_DUO), back = s && Date.now() - s.at < 12 * 3600e3 && (!code || code === s.code);
   $('duo-body').innerHTML = `<div class="duo-top"><b>📱 連線對飲</b><button onclick="duoHide()">返回</button></div>
@@ -2565,6 +2581,569 @@ window.addEventListener('online', () => DU.role && DuoNet.wake());
 function duoHash() { const m = location.hash.match(/^#duo=([A-Za-z0-9]{6})$/); if (!m) return false; if (DU.role) return true; const s = store.get(K_DUO), c = m[1].toUpperCase(); openDuo(c); if (duoLive() && s && s.code === c) duoResume(); return true; }
 window.addEventListener('hashchange', duoHash);
 if (!duoHash() && duoLive() && store.get(K_DUO)) { openDuo(); duoResume(); }
+/* ===== 多人對飲：規則引擎（3～8 人；房主的手機負責計算，沿用連線對飲的數值） ===== */
+const PARTY = {
+  MIN: 3, MAX: 8, HAND: 5, MAXC: 18, WATER: -2, SPIRIT: 5, TUG: 5000, HALF: 0.33, PEEK2: 0.5, PEEK1: 0.33,
+  ODDS: [['water', 8], [1, 48], [3, 26], [5, 18]],
+  /** 醉意上限［模式］［人數］：依模擬調成一場約 15 回合 */
+  CAPS: { first: { 3: 36, 4: 39, 5: 42, 6: 43, 7: 44, 8: 45 }, elim: { 3: 30, 4: 28, 5: 28, 6: 27, 7: 26, 8: 25 }, reset: { 3: 24, 4: 24, 5: 24, 6: 24, 7: 24, 8: 24 } },
+  ROUNDS: [10, 15, 20],   // 「醉倒歸零」模式的固定回合數
+  KISS: 0.42,             // 嘔吐之吻要醉意達上限的 42%（雙人版 14/33）
+  MODES: { first: '第一個醉倒的人輸', elim: '淘汰到剩一人', reset: '醉倒罰一杯後歸零' },
+  CARDS: {
+    inspect: { conc: 1, aim: 'cup', desc: '偷看一杯酒，50% 再多看另一杯。只有你看得到。' },
+    bothHands: { conc: 1, desc: '這回合喝 2 杯，33% 總濃度減半。好幾個人都用時要一起拔河，點最多的人成功，其他人只能喝一杯，牌照樣消耗。' },
+    heavenCard: { conc: 1, aim: 'cup', desc: '選一杯轉轉盤：白色變成水，紅色變成生命之水（濃度 5）。' },
+    demonBlessing: { conc: 3, aim: 'cup', desc: '選一杯，濃度 ×2（最多 18），並讓你看到內容。對水沒有效果。' },
+    chaosBell: { conc: 3, aim: 'who', desc: '指定一個人，用完牌後和他拔河，贏了他就要喝 2 杯，輸了沒有效果，牌照樣消耗。他用了雙手的話沒有效果。' },
+    pukeKiss: { conc: 5, aim: 'who', kiss: true, desc: '指定一個人，你這回合選的酒全部由他喝掉。' }
+  }
+};
+const PartyNames = { heavenCard: '罪裁之秤', demonBlessing: '惡魔的祝福' };
+const Party = {
+  rnd: Math.random,
+  int(n) { return Math.floor(Party.rnd() * n); },
+  conc(c) { return Math.min(PARTY.MAXC, (c.card === 'water' ? PARTY.WATER : c.card === 'spirit' ? PARTY.SPIRIT : PARTY.CARDS[c.card].conc) * c.mul); },
+  cap(mode, n) { return PARTY.CAPS[mode][n] || 33; },
+  newGame(names, opt) {
+    const n = names.length, o = opt || {}, mode = PARTY.MODES[o.mode] ? o.mode : 'first';
+    const S = {
+      n, names, mode, rounds: PARTY.ROUNDS.includes(o.rounds) ? o.rounds : 15, opt: { card: [15, 30, 60, 120].includes(o.card) ? o.card : 0, pick: [5, 10, 15].includes(o.pick) ? o.pick : 0 },
+      cap: Party.cap(mode, n), round: 0, first: Party.int(n), alive: names.map(() => true), cur: names.map(() => 0), falls: names.map(() => 0), drunk: names.map(() => 0),
+      hand: names.map(() => []), step: 0, rev: 0, aid: names.map(() => 0), res: null, outAt: names.map(() => 0)
+    };
+    S.req = Math.round(S.cap * PARTY.KISS);
+    const light = ['bothHands', 'heavenCard', 'demonBlessing', 'chaosBell'];
+    for (const h of S.hand) h.push(light[Party.int(4)]);
+    Party.startRound(S);
+    return S;
+  },
+  roll() {
+    let r = Party.rnd() * 100;
+    const k = PARTY.ODDS.find(([, p]) => (r -= p) < 0)[0];
+    if (k === 'water') return 'water';
+    const cs = Object.keys(PARTY.CARDS).filter(c => PARTY.CARDS[c].conc === k);
+    return cs[Party.int(cs.length)];
+  },
+  /** 一次擺好 k 杯（水不超過三分之一） */
+  pour(k) { let cs; do cs = Array.from({ length: k }, Party.roll); while (cs.filter(c => c === 'water').length > Math.ceil(k / 3)); return cs; },
+  sortList(S) { S.list = S.cups.map(c => c.card).sort((a, b) => Party.conc({ card: a, mul: 1 }) - Party.conc({ card: b, mul: 1 })); },
+  live(S) { return S.alive.map((a, i) => i).filter(i => S.alive[i]); },
+  startRound(S) {
+    const live = Party.live(S);
+    if (S.round) { let f = (S.first + 1) % S.n; while (!S.alive[f]) f = (f + 1) % S.n; S.first = f; }
+    S.round++;
+    S.order = live.slice(live.indexOf(S.first)).concat(live.slice(0, live.indexOf(S.first)));
+    S.gain = S.names.map(() => []);
+    const give = (p, c) => { S.hand[p].push(c); S.gain[p].push(c); };
+    if (S.res) S.res.forEach((r, p) => r && S.alive[p] && r.cards.forEach(c => give(p, c)));
+    S.order.forEach((p, k) => { if (k === S.order.length - 1 || Party.rnd() < PARTY.PEEK1) give(p, 'inspect'); });   // 最後選杯的人必拿，其他人 33%
+    S.cups = Party.pour(S.order.length + 1).map(card => ({ card, mul: 1, known: S.names.map(() => null), owner: -1 }));
+    Party.sortList(S);
+    const no = () => S.names.map(() => false), none = () => S.names.map(() => -1);
+    Object.assign(S, { phase: 'cards', ti: 0, need: S.names.map(() => 1), hands: no(), bell: none(), kiss: none(), open2: false, added: 0, log: [], msg: S.names.map(() => ''), tug: null, res: null, ack: no(), pi: 0 });
+    S.step++;
+  },
+  turnOf(S) { return S.order[S.ti]; },
+  error(S, p, id) {
+    if (S.hand[p].length > PARTY.HAND) return `先丟棄 ${S.hand[p].length - PARTY.HAND} 張手牌。`;
+    if (id === 'pukeKiss' && S.cur[p] < S.req) return `醉意要 ${S.req} 以上才能用。`;
+    if (id === 'bothHands') return S.hands[p] ? '這回合已經用過了。' : '';
+    if (id === 'chaosBell') return S.bell[p] >= 0 ? '這回合已經用過了。' : '';
+    if (id === 'pukeKiss') return S.kiss[p] >= 0 ? '這回合已經用過了。' : '';
+    if (id === 'inspect') return S.cups.every(x => x.known[p]) ? '每一杯你都看過了。' : '';
+    return '';
+  },
+  /** cup：杯子編號或指定的人；water：罪裁之秤轉盤結果 */
+  use(S, p, i, cup, water) {
+    const id = S.hand[p][i];
+    if (S.phase !== 'cards' || Party.turnOf(S) !== p || !id || Party.error(S, p, id)) return false;
+    const c = PARTY.CARDS[id], x = S.cups[cup], nm = k => `${k + 1} 號杯`, see = k => { const y = S.cups[k]; y.known[p] = { card: y.card, mul: y.mul }; };
+    if (c.aim === 'cup' && !x) return false;
+    if (c.aim === 'who' && !(Number.isInteger(cup) && cup !== p && S.alive[cup])) return false;
+    if (id === 'inspect' && x.known[p]) return false;
+    if (id === 'demonBlessing' && x.known[p] && x.known[p].card === 'water') return false;
+    S.hand[p].splice(i, 1);
+    let t = '';
+    if (id === 'inspect') {
+      see(cup); t = `偷看了 ${nm(cup)}`;
+      const rest = S.cups.map((_, k) => k).filter(k => !S.cups[k].known[p]);
+      if (rest.length && Party.rnd() < PARTY.PEEK2) { const j = rest[Party.int(rest.length)]; see(j); t += `，還瞄到 ${nm(j)}`; }
+    } else if (id === 'heavenCard') {
+      x.card = (water === undefined ? Party.rnd() < 0.5 : !!water) ? 'water' : 'spirit'; if (x.card === 'water') x.mul = 1;
+      see(cup); t = `對 ${nm(cup)}用了罪裁之秤，變成${x.card === 'water' ? '水' : '生命之水'}`;
+    } else if (id === 'demonBlessing') {
+      const w = x.card === 'water'; if (!w) x.mul *= 2;
+      see(cup); t = w ? `對 ${nm(cup)}用了惡魔的祝福，但那杯是水，沒有效果` : `對 ${nm(cup)}用了惡魔的祝福，濃度 ×2`;
+    } else if (id === 'bothHands') { S.hands[p] = true; S.need[p] = 2; t = '用了雙手'; }
+    else if (id === 'chaosBell') { S.bell[p] = cup; t = `對${S.names[cup]}搖響混亂之鈴`; }
+    else { S.kiss[p] = cup; t = `用了嘔吐之吻，選的酒由${S.names[cup]}喝`; }
+    S.log.push({ p, t }); S.msg[p] = t; S.step++;
+    return true;
+  },
+  drop(S, p, idxs) {
+    const h = S.hand[p], u = Array.isArray(idxs) ? [...new Set(idxs)] : [];
+    if (S.phase !== 'cards' || Party.turnOf(S) !== p || u.length !== h.length - PARTY.HAND || u.some(i => !Number.isInteger(i) || !h[i])) return false;
+    S.hand[p] = h.filter((_, i) => !u.includes(i)); S.step++;
+    return true;
+  },
+  done(S, p) {
+    if (S.phase !== 'cards' || Party.turnOf(S) !== p || S.hand[p].length > PARTY.HAND) return false;
+    S.ti++; S.step++;
+    if (S.ti >= S.order.length) Party.afterCards(S);
+    return true;
+  },
+  /** 大家都用完牌：要拔河的人一起點一次，各場比賽都用同一個次數 */
+  afterCards(S) {
+    const H = S.order.filter(p => S.hands[p]), duels = S.order.filter(p => S.bell[p] >= 0 && !S.hands[S.bell[p]]).map(p => [p, S.bell[p]]);
+    S.order.forEach(p => { if (S.bell[p] >= 0 && S.hands[S.bell[p]]) S.log.push({ p, t: `的鈴聲沒有效果（${S.names[S.bell[p]]}用了雙手）` }); });
+    const who = [...new Set([...(H.length > 1 ? H : []), ...duels.flat()])];
+    if (!who.length) return Party.toPick(S);
+    S.phase = 'tug'; S.tug = { who, H: H.length > 1 ? H : [], duels, n: {}, fin: {}, k: 0 };
+  },
+  tugEnd(S, p, n) {
+    const t = S.tug;
+    if (S.phase !== 'tug' || !t.who.includes(p) || t.fin[p]) return false;
+    t.n[p] = Math.max(0, Math.min(9999, Math.round(Number(n)) || 0)); t.fin[p] = true;
+    if (t.who.some(q => !t.fin[q])) return true;
+    Party.tugResolve(S);
+    return true;
+  },
+  /** 對方一直沒傳結果：用最後收到的次數 */
+  tugForce(S, got) {
+    if (S.phase !== 'tug') return false;
+    S.tug.who.forEach(q => { if (!S.tug.fin[q]) { S.tug.n[q] = Math.max(0, Math.round(+(got && got[q]) || 0)); S.tug.fin[q] = true; } });
+    Party.tugResolve(S);
+    return true;
+  },
+  tugResolve(S) {
+    const t = S.tug, N = q => t.n[q] + Party.rnd() * 0.5;   // 同分隨機
+    const lines = [];
+    if (t.H.length) {
+      const w = t.H.reduce((a, b) => (N(b) > N(a) ? b : a));
+      t.H.forEach(q => { if (q !== w) { S.hands[q] = false; S.need[q] = 1; } });
+      lines.push(`🙌 雙手拔河：${t.H.map(q => `${S.names[q]} ${t.n[q]}`).join('、')}，${S.names[w]}成功喝 2 杯`);
+    }
+    for (const [a, b] of t.duels) {
+      const win = N(a) > N(b);
+      if (win) S.need[b] = 2;
+      lines.push(`🔔 ${S.names[a]} ${t.n[a]}：${t.n[b]} ${S.names[b]}，${win ? `${S.names[b]}要喝 2 杯` : '鈴聲被擋下'}`);
+    }
+    lines.forEach(l => S.log.push({ p: -1, pub: true, t: l }));
+    S.open2 = true; S.step++;
+    Party.toPick(S);
+  },
+  /** 進入選杯：要喝 2 杯的人各加一杯酒，桌上永遠多一杯 */
+  toPick(S) {
+    const extra = S.order.filter(p => S.need[p] > 1).length;
+    if (extra) { Party.pour(extra).forEach(card => S.cups.push({ card, mul: 1, known: S.names.map(() => null), owner: -1 })); Party.sortList(S); S.added = extra; S.log.push({ p: -1, pub: true, t: `桌上加了 ${extra} 杯酒` }); }
+    S.phase = 'pick'; S.pi = 0; S.step++;
+  },
+  picker(S) { return S.order[S.pi]; },
+  open(S) { return S.cups.map((c, i) => i).filter(i => S.cups[i].owner < 0); },
+  pick(S, p, cups) {
+    if (S.phase !== 'pick' || Party.picker(S) !== p || !Array.isArray(cups)) return false;
+    const o = Party.open(S), u = [...new Set(cups)];
+    if (u.length !== S.need[p] || u.some(i => !o.includes(i))) return false;
+    u.forEach(i => { S.cups[i].owner = p; });
+    S.pi++; S.step++;
+    if (S.pi >= S.order.length) Party.settle(S);
+    return true;
+  },
+  settle(S) {
+    S.res = S.names.map((_, p) => {
+      if (!S.order.includes(p)) return null;
+      const cups = S.cups.map((c, i) => i).filter(i => { const w = S.cups[i].owner; return w >= 0 && (S.kiss[w] >= 0 ? S.kiss[w] : w) === p; });
+      const raw = cups.reduce((s, i) => s + Party.conc(S.cups[i]), 0), half = S.hands[p] && S.kiss[p] < 0 && raw > 0 && Party.rnd() < PARTY.HALF;
+      const up = half ? Math.round(raw / 2) : raw, from = S.cur[p], to = Math.max(0, from + up);
+      return { cups, raw, half, up, from, to, cards: cups.map(i => S.cups[i].card).filter(c => PARTY.CARDS[c]), fell: false };
+    });
+    S.res.forEach((r, p) => { if (r) { S.cur[p] = r.to; S.drunk[p] += r.cups.filter(i => S.cups[i].card !== 'water').length; } });
+    const over = S.order.filter(p => S.cur[p] > S.cap);
+    over.forEach(p => { S.res[p].fell = true; });
+    S.end = null;
+    if (S.mode === 'first') { if (over.length) S.end = 'over'; }
+    else if (S.mode === 'elim') {
+      if (over.length && over.length < S.order.length) over.forEach(p => { S.alive[p] = false; S.outAt[p] = S.round; });
+      else if (over.length) over.forEach(p => { S.outAt[p] = 0; });   // 剩下的人同時醉倒：平手
+      if (over.length && Party.live(S).length <= 1 || over.length === S.order.length) S.end = 'over';
+    } else {
+      over.forEach(p => { S.falls[p]++; });
+      if (S.round >= S.rounds) S.end = 'over';
+    }
+    S.phase = 'cheers'; S.ack = S.names.map((_, p) => !S.order.includes(p));
+    S.step++;
+  },
+  /** 名次：依模式排序，回傳 [{p, rank}] */
+  ranking(S) {
+    const key = p => S.mode === 'first' ? [S.cur[p] > S.cap ? 1 : 0, S.cur[p]] : S.mode === 'elim' ? [S.alive[p] ? 0 : 1, S.alive[p] ? S.cur[p] : -S.outAt[p]] : [S.falls[p], S.cur[p]];
+    const a = S.names.map((_, p) => ({ p, k: key(p) })).sort((x, y) => x.k[0] - y.k[0] || x.k[1] - y.k[1]);
+    let r = 0; return a.map((x, i) => { if (!i || x.k.join() !== a[i - 1].k.join()) r = i + 1; return { p: x.p, rank: r }; });
+  },
+  ack(S, p) {
+    if (S.phase !== 'cheers' || S.ack[p]) return false;
+    S.ack[p] = true;
+    if (S.ack.every(Boolean)) Party.next(S);
+    return true;
+  },
+  next(S) {
+    if (S.phase !== 'cheers') return false;
+    if (S.end) { S.phase = 'over'; S.rank = Party.ranking(S); S.step++; return true; }
+    if (S.mode === 'reset') S.res.forEach((r, p) => { if (r && r.fell) S.cur[p] = 0; });
+    Party.startRound(S);
+    return true;
+  },
+  /** 時間到或房主跳過：用牌自動結束（多的牌隨機丟），選杯隨機，乾杯直接進下一回合 */
+  timeout(S) {
+    if (S.phase === 'cards') {
+      const p = Party.turnOf(S), h = S.hand[p];
+      while (h.length > PARTY.HAND) h.splice(Party.int(h.length), 1);
+      S.log.push({ p, t: '時間到，自動結束用牌' });
+      return Party.done(S, p);
+    }
+    if (S.phase === 'pick') {
+      const p = Party.picker(S), o = Party.open(S), cups = [];
+      while (cups.length < S.need[p] && o.length) cups.push(o.splice(Party.int(o.length), 1)[0]);
+      S.log.push({ p, pub: true, t: '時間到，隨機選杯' });
+      return Party.pick(S, p, cups);
+    }
+    if (S.phase === 'cheers') return Party.next(S);
+    return false;
+  },
+  act(S, p, a) {
+    if (!a || !S.alive[p] && a.k !== 'ack') return false;
+    if (a.k === 'tug') return !!S.tug && a.round === S.round && a.n2 === S.tug.k && Party.tugEnd(S, p, a.n);
+    if (a.k === 'ack') return a.round === S.round && Party.ack(S, p);
+    if (a.step !== S.step) return false;
+    return a.k === 'use' ? Party.use(S, p, a.i, a.cup, a.water) : a.k === 'drop' ? Party.drop(S, p, a.idxs) : a.k === 'done' ? Party.done(S, p) : a.k === 'pick' ? Party.pick(S, p, a.cups) : false;
+  },
+  /** p 看得到的內容：別人的手牌、用了什麼牌、看過的酒都不送出，乾杯時才公開 */
+  view(S, p) {
+    const show = S.phase === 'cheers' || S.phase === 'over', pick = S.phase === 'pick', turn = S.phase === 'cards' ? Party.turnOf(S) : pick ? Party.picker(S) : -1;
+    return {
+      me: p, names: S.names, mode: S.mode, rounds: S.rounds, cap: S.cap, req: S.req, opt: S.opt, left: S.dl ? Math.max(0, S.dl - Date.now()) : 0,
+      round: S.round, step: S.step, rev: S.rev, aid: S.aid[p], phase: S.phase, cur: S.cur, alive: S.alive, falls: S.falls, drunk: S.drunk, order: S.order, turn,
+      hand: S.hand[p].map(id => ({ id, err: Party.error(S, p, id) })), gain: S.gain[p], list: S.list, added: S.added,
+      need: S.names.map((_, q) => q === p || show || S.open2 ? S.need[q] : 1), kiss: S.kiss[p], kissed: show ? S.kiss : null,
+      cups: S.cups.map(c => ({ see: show ? { card: c.card, mul: c.mul } : c.known[p], owner: c.owner })),
+      log: S.log.filter(l => show || l.pub || l.p === p).map(l => ({ p: l.p, t: l.t })), msg: S.msg[p],
+      tug: S.tug && S.phase === 'tug' ? { who: S.tug.who, H: S.tug.H, duels: S.tug.duels, k: S.tug.k, fin: S.tug.fin } : null,
+      res: show ? S.res : null, ack: S.ack, end: show ? S.end : null, rank: S.phase === 'over' ? S.rank : null, rankNow: show && S.end ? Party.ranking(S) : null
+    };
+  }
+};
+
+/* ===== 多人對飲：介面（3～8 人，每人一支手機；房主的手機當裁判） ===== */
+const K_PT = 'tsr-party-v1', PT_SALT = 'trick-shot-roulette-party';
+const PT = { role: null, code: '', me: '', S: null, V: null, players: [], last: {}, pend: null, aid: 0, sel: null, aim: null, picks: [], drop: [], shown: '', tug: null, got: {}, dl: 0 };
+const ptReset = () => Object.assign(PT, { role: null, code: '', me: '', S: null, V: null, players: [], last: {}, pend: null, aid: 0, sel: null, aim: null, picks: [], drop: [], shown: '', tug: null, got: {}, dl: 0, full: '', dial: null, lobby: null });
+const ptName = q => (PT.V ? PT.V.names[q] : '') || '';
+const ptSeatOf = id => PT.players.findIndex(x => x.id === id);
+const ptLink = () => location.href.split('#')[0] + '#party=' + PT.code;
+const ptLive = v => { try { v === undefined || (v ? sessionStorage.setItem('tsr-pt-live', '1') : sessionStorage.removeItem('tsr-pt-live')); return sessionStorage.getItem('tsr-pt-live'); } catch (e) { return null; } };
+function ptSave() { if (PT.role) store.set(K_PT, { role: PT.role, code: PT.code, me: PT.me, players: PT.players, S: PT.S, aid: PT.aid, opt: PT.opt, at: Date.now() }); }
+const ptPref = () => { const o = store.get('tsr-party-opt') || {}; return { mode: PARTY.MODES[o.mode] ? o.mode : 'first', rounds: +o.rounds || 15, card: +o.card || 0, pick: +o.pick || 0 }; };
+const ptOptText = o => `${PARTY.MODES[o.mode]}${o.mode === 'reset' ? `（${o.rounds} 回合）` : ''}｜用牌${o.card ? ` ${o.card} 秒` : '不限時'}、選杯${o.pick ? ` ${o.pick} 秒` : '不限時'}`;
+
+function openParty(code) {
+  if (DU.role) return toast('你還在連線對飲的房間裡，先離開再開多人房間');
+  $('duo').classList.remove('hidden'); document.body.style.overflow = 'hidden'; if (PT.role) ptDraw(); else ptLobby(code || '');
+}
+function ptLobby(code) {
+  const s = store.get(K_PT), back = s && Date.now() - s.at < 12 * 3600e3 && (!code || code === s.code), o = ptPref();
+  const sel = (id, list, v) => `<select id="${id}" class="field">${list.map(([k, t]) => `<option value="${k}" ${String(k) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  $('duo-body').innerHTML = `<div class="duo-top"><b>👥 多人對飲</b><button onclick="duoHide()">返回</button></div>
+    <p class="duo-p">3～8 個人，每人一支手機，沒有惡魔。開房間的手機當裁判，玩的時候請開著畫面。</p>
+    <label class="duo-p" for="duo-name">你的名字</label><input id="duo-name" class="field" maxlength="10" autocomplete="nickname" placeholder="最多 10 個字" value="${esc(duoName())}">
+    ${back ? `<button class="${BTN.ghost} w-full mt-3" onclick="ptResume()">回到房間 ${esc(s.code)}</button>` : ''}
+    ${code ? '' : `<div class="duo-opt" style="grid-template-columns:1fr"><label>怎麼分勝負${sel('pt-mode', Object.entries(PARTY.MODES), o.mode)}</label></div>
+      <div class="duo-opt"><label>回合數（醉倒歸零）${sel('pt-rounds', PARTY.ROUNDS.map(r => [r, r + ' 回合']), o.rounds)}</label><label>用牌倒數${sel('pt-tc', [[0, '不限時'], ...[15, 30, 60, 120].map(x => [x, x + ' 秒'])], o.card)}</label><label>選杯倒數${sel('pt-tp', [[0, '不限時'], ...[5, 10, 15].map(x => [x, x + ' 秒'])], o.pick)}</label></div>
+      <button class="${BTN.main} w-full mt-3" onclick="ptHost()">開新房間</button><div class="duo-or">或輸入房號</div>`}
+    <div class="flex gap-2 ${code ? 'mt-3' : ''}"><input id="duo-code" class="field text-center" style="margin:0;letter-spacing:4px;font-weight:900;text-transform:uppercase" maxlength="6" autocapitalize="characters" autocomplete="off" aria-label="房號" placeholder="房號" value="${esc(code)}"><button class="${BTN.lime}" style="white-space:nowrap" onclick="ptJoin()">加入</button></div>
+    ${duoPrep()}<details class="sec"><summary>玩法</summary>${ptRules()}</details>`;
+}
+const ptRules = o => `<ul class="list-disc pl-5 space-y-1 text-sm text-gray-200 pb-3">${[
+  '每回合桌上擺「人數＋1」杯酒，內容公開，但不知道哪杯是哪杯。要喝 2 杯的人，桌上會再各加一杯',
+  '大家依序用牌，再依序選杯；先手每回合往下輪一個人，最後選杯的人還有兩杯可以挑',
+  `水會減 ${-PARTY.WATER}，單杯濃度最多 ${PARTY.MAXC}`,
+  '喝到的酒給你對應的牌。每回合最後選杯的人必得一張查驗，其他人 33% 機率得到',
+  `手牌最多 ${PARTY.HAND} 張，超過時，輪到你用牌前要先選牌丟棄`,
+  '別人看不到你用了什麼牌、手上有幾張，乾杯時才全部公開',
+  '醉意上限依人數和勝負方式不同，開局後顯示在畫面上',
+  '分勝負：「第一個醉倒的人輸」有人超過上限就結束；「淘汰到剩一人」醉倒的人出局旁觀；「醉倒罰一杯後歸零」醉倒罰喝一杯烈酒、醉意歸零，回合數到了比醉倒次數最少'
+].map(x => `<li>${x}</li>`).join('')}</ul><div class="space-y-2 text-sm text-gray-200 pb-3">${Object.entries(PARTY.CARDS).map(([k, c]) => `<p><b class="text-white">${CARDS[k].icon} ${CARDS[k].name}</b><span class="text-gray-400">｜${esc(duoDrink(k))} 濃度 ${c.conc}${c.kiss ? `｜醉意達上限的 ${Math.round(PARTY.KISS * 100)}%` : ''}</span><br>${c.desc}</p>`).join('')}</div>`;
+function ptStart(me) {
+  if (!window.crypto || !crypto.subtle) { ptReset(); return toast('這個瀏覽器不支援連線，換 Safari 或 Chrome 試試'); }
+  PT.me = me; ptLive(1); DuoNet.open(PT.code, me, ptMsg, PT_SALT); ptSave();
+  clearInterval(PT.timer); PT.timer = setInterval(ptTick, 2000); if (PT.S) ptView(); ptDraw();
+}
+function ptHost() {
+  const n = duoGetName(); if (!n) return;
+  const opt = { mode: $('pt-mode').value, rounds: +$('pt-rounds').value, card: +$('pt-tc').value, pick: +$('pt-tp').value }; store.set('tsr-party-opt', opt);
+  ptReset(); PT.role = 'host'; PT.opt = opt; const r = crypto.getRandomValues(new Uint8Array(6)); PT.code = [...r].map(x => DUO_ABC[x % DUO_ABC.length]).join('');
+  const me = duoId(); PT.players = [{ id: me, name: n }]; PT.last[me] = Date.now(); ptStart(me);
+}
+function ptJoin() {
+  const n = duoGetName(), c = $('duo-code').value.trim().toUpperCase(); if (!n) return; if (c.length !== 6) return toast('房號是 6 個字');
+  const s = store.get(K_PT); ptReset(); PT.role = 'guest'; PT.code = c;
+  const old = s && s.code === c && s.role === 'guest'; if (old) PT.aid = s.aid || 0;
+  ptStart(old ? s.me : duoId());
+}
+function ptResume() {
+  const s = store.get(K_PT); if (!s) return ptLobby('');
+  ptReset(); Object.assign(PT, { role: s.role, code: s.code, players: s.players || [], S: s.S, aid: s.aid || 0, opt: s.opt }); ptStart(s.me);
+}
+function ptLeave() {
+  ask('離開房間？', PT.role === 'host' ? '你是房主，離開後大家會停在原地。之後可以用「回到房間」繼續。' : '之後可以用「回到房間」繼續。', '離開', () => {
+    ptSave(); DuoNet.send({ t: 'bye' }); ptLive(0); clearInterval(PT.timer); setTimeout(() => { if (!PT.role) DuoNet.close(); }, 300); ptReset(); duoHide();
+  });
+}
+async function ptShare() {
+  const url = ptLink(), text = `來「酒詭對飲」多人模式喝一杯！房號 ${PT.code}`;
+  if (navigator.share) { try { await navigator.share({ title: '酒詭對飲', text, url }); } catch (e) { /* 取消分享 */ } return; }
+  try { await navigator.clipboard.writeText(text + '\n' + url); toast('邀請連結已複製', '#b8ff00'); } catch (e) { toast('複製失敗，請直接告訴朋友房號'); }
+}
+
+/* ---------- 連線：房主收動作、一次把每個人的畫面打包送出 ---------- */
+const ptOn = id => id === PT.me || Date.now() - (PT.last[id] || 0) < 9000;
+function ptTick() {
+  if (!PT.role) return;
+  if (document.visibilityState === 'visible') DuoNet.wake();
+  if (PT.role === 'host') { if (!PT.S) ptLobbySend(); else DuoNet.send({ t: 'hi', rev: PT.S.rev }); }
+  else DuoNet.send({ t: 'join', name: duoName(), rev: PT.V ? PT.V.rev : -1 });
+  if (PT.pend) DuoNet.send({ t: 'act', a: PT.pend });
+  if ((PT.beat = (PT.beat || 0) + 1) % 8 === 0) DuoNet.beat();
+  const S = PT.S;   // 拔河結果一直沒到：用最後收到的次數判定
+  if (PT.role === 'host' && S && S.phase === 'tug' && Date.now() - (S.tugAt || 0) > 25000) { Party.tugForce(S, PT.got); ptPush(); }
+  ptConn(); if (PT.role === 'host' && S) ptDraw();
+}
+function ptLobbySend() { DuoNet.send({ t: 'lobby', names: PT.players.map(x => x.name), ids: PT.players.map(x => x.id), on: PT.players.map(x => ptOn(x.id)) }); }
+function ptMsg(m) {
+  if (!PT.role) return;
+  if (m.t === 'net') return ptConn();
+  PT.last[m.f] = Date.now();
+  if (PT.role === 'host') {
+    let q = ptSeatOf(m.f);
+    if (m.t === 'join') {
+      if (q < 0) {
+        if (PT.S || PT.players.length >= PARTY.MAX) return DuoNet.send({ t: 'full', to: m.f, why: PT.S ? '已經開始了' : `已經滿 ${PARTY.MAX} 人` });
+        PT.players.push({ id: m.f, name: String(m.name || '朋友').slice(0, 10) }); FX.card(); ptSave(); ptLobbySend(); return ptDraw();
+      }
+      if (!PT.S) { const nm = String(m.name || '朋友').slice(0, 10); if (nm !== PT.players[q].name) { PT.players[q].name = nm; ptLobbySend(); } return; }
+      if (m.rev !== PT.S.rev) ptSend();
+      return;
+    }
+    if (m.t === 'bye' && !PT.S && q > 0) { PT.players.splice(q, 1); ptSave(); ptLobbySend(); return ptDraw(); }
+    if (m.t === 'act' && m.a && PT.S && q >= 0) { if (m.a.aid <= PT.S.aid[q]) return ptSend(); PT.S.aid[q] = m.a.aid; return ptHostAct(q, m.a); }
+    if (m.t === 'n' && PT.S && q >= 0) {
+      PT.got[q] = Math.max(PT.got[q] || 0, m.n);
+      const S = PT.S; if (m.fin && S.phase === 'tug' && m.k === `${S.round}-${S.tug.k}-${S.gid}` && S.tug.who.includes(q) && !S.tug.fin[q]) { Party.tugEnd(S, q, m.n); ptPush(); }
+    }
+  } else {
+    if (m.t === 'full' && m.to === PT.me && !PT.V) { PT.full = m.why; return ptDraw(); }
+    if (m.t === 'lobby' && !PT.V) { PT.host = m.f; PT.lobby = m; return ptDraw(); }
+    if (m.t === 'views') {
+      const v = m.v[PT.me]; if (!v) return;
+      if (PT.V && v.gid === PT.V.gid && v.rev < PT.V.rev) return;
+      PT.host = m.f; if (PT.pend && v.aid >= PT.pend.aid) PT.pend = null; PT.aid = Math.max(PT.aid, v.aid);
+      PT.V = v; PT.dl = v.left ? Date.now() + v.left : 0; ptSave(); return ptDraw();
+    }
+  }
+  if (m.t === 'e') duoFloat(m.e, true);
+  if (m.t === 'n' && PT.tug && m.k === PT.tug.key && Number.isInteger(m.s)) { PT.got[m.s] = Math.max(PT.got[m.s] || 0, m.n); ptBars(); }
+  if (m.t === 'bye' && PT.V) toast('有人離開了房間');
+  ptConn();
+}
+function ptBegin() {
+  if (PT.players.length < PARTY.MIN) return toast(`至少要 ${PARTY.MIN} 個人`);
+  PT.S = Party.newGame(PT.players.map(x => x.name), PT.opt); PT.S.gid = duoId(); FX.clink(); ptPush();
+}
+function ptDeadline() {
+  const S = PT.S, o = S.opt, key = `${S.round}-${S.phase}-${S.ti}-${S.pi}`;
+  if (S.dlKey === key) return;
+  S.dlKey = key; S.dl = S.phase === 'cards' && o.card ? Date.now() + o.card * 1000 : S.phase === 'pick' && o.pick ? Date.now() + o.pick * 1000 : 0;
+  S.phAt = Date.now(); if (S.phase === 'tug') { S.tugAt = Date.now(); PT.got = {}; }
+}
+let ptSendT = 0;
+function ptSend() {   // 50 毫秒內的多次更新合成一次送出，避免中繼站限流
+  if (ptSendT) return; ptSendT = setTimeout(() => { ptSendT = 0; const S = PT.S; if (!S) return; const v = {}; PT.players.forEach((x, q) => { if (q) v[x.id] = { ...Party.view(S, q), gid: S.gid, on: PT.players.map(y => ptOn(y.id)) }; }); DuoNet.send({ t: 'views', v }); }, 50);
+}
+function ptView() { const S = PT.S; PT.V = { ...Party.view(S, 0), gid: S.gid, on: PT.players.map(y => ptOn(y.id)) }; PT.dl = S.dl || 0; }
+function ptPush() { ptDeadline(); PT.S.rev++; ptView(); ptSave(); ptSend(); ptDraw(); }
+function ptHostAct(q, a) {
+  const S = PT.S;
+  if (a.k === 'again') { if (S.phase !== 'over' || q) return ptSend(); const o = S; PT.S = Party.newGame(PT.players.map(x => x.name), PT.opt); Object.assign(PT.S, { aid: o.aid, rev: o.rev, gid: o.gid }); return ptPush(); }
+  if (a.k === 'skip') { if (q) return; Party.timeout(S); return ptPush(); }
+  Party.act(S, q, a); if (!q) PT.pend = null; ptPush();
+}
+function ptAct(a) {
+  if (PT.pend || !PT.V) return;
+  a = { ...a, step: PT.V.step, round: PT.V.round }; PT.sel = null; PT.aim = null;
+  if (PT.role === 'host') return ptHostAct(0, a);
+  a.aid = ++PT.aid; PT.pend = a; DuoNet.send({ t: 'act', a }); ptDraw();
+}
+function ptConn() {
+  const d = $('duo-conn'); if (!d || !PT.role) return;
+  const t = !DuoNet.up() ? ['#ffd700', '連線中…'] : PT.role === 'host' || Date.now() - (PT.last[PT.host] || 0) < 9000 ? ['#b8ff00', '已連線'] : ['#ff5c74', '找不到房主…'];
+  d.style.color = t[0]; d.textContent = '● ' + t[1];
+}
+function ptEmoji(e) { const t = Date.now(); if (t - (PT.eAt || 0) < 350) return; PT.eAt = t; duoFloat(e); DuoNet.send({ t: 'e', e }); }
+
+/* ---------- 畫面 ---------- */
+function ptDraw() {
+  if (!PT.role || $('duo').classList.contains('hidden')) return;
+  const V = PT.V, B = $('duo-body'), host = PT.role === 'host';
+  const top = `<div class="duo-top"><b>${V ? `第 ${V.round}${V.mode === 'reset' ? ` / ${V.rounds}` : ''} 回合` : '👥 多人對飲'}</b><span id="duo-conn"></span><span id="duo-clock"></span><span class="flex gap-2">${V ? '<button onclick="ptHelp()">規則</button>' : ''}<button onclick="ptLeave()">離開</button></span></div>`;
+  if (!V) {
+    const L = host ? { names: PT.players.map(x => x.name), on: PT.players.map(x => ptOn(x.id)) } : PT.lobby;
+    const list = L ? `<div class="pt-wait">${L.names.map((n, i) => `<span><i style="background:${L.on[i] ? '#b8ff00' : '#666'}"></i>${esc(n)}${i ? '' : '（房主）'}</span>`).join('')}</div>` : '';
+    B.innerHTML = top + (PT.full ? `<p class="duo-p text-center py-8">房間 ${esc(PT.code)} ${esc(PT.full)}。</p>`
+      : `<div class="text-center py-3"><div class="duo-p">房號</div><div class="duo-code">${PT.code}</div>${host ? `<p class="duo-p">${esc(ptOptText(PT.opt))}</p><button class="${BTN.ghost} w-full mt-3" onclick="ptShare()">傳邀請連結給朋友</button>` : ''}</div>
+        <p class="duo-p">${L ? `已加入 ${L.names.length} 人（${PARTY.MIN}～${PARTY.MAX} 人）` : '正在找房間…請房主把遊戲畫面開著。'}</p>${list}
+        ${host ? btn('main', PT.players.length >= PARTY.MIN ? `開始（${PT.players.length} 人）` : `至少要 ${PARTY.MIN} 人才能開始`, 'ptBegin()', PT.players.length < PARTY.MIN) : L ? '<p class="duo-p text-center mt-3">等房主開始…</p>' : ''}`) + duoPrep();
+    return ptConn();
+  }
+  const me = V.me, key = V.gid + V.round + V.phase + V.turn + V.step;
+  if (PT.shown !== key) { PT.picks = []; PT.drop = []; PT.sel = null; PT.aim = null; B.scrollTop = 0; $('duo').scrollTop = 0; if (V.phase === 'cheers' && !PT.shown.includes(V.gid + V.round + 'cheers')) FX.clink(); else if (V.turn === me && !PT.wasMine) FX.card(); PT.shown = key; }
+  PT.wasMine = V.turn === me;
+  if (V.phase === 'tug' && V.tug.who.includes(me)) ptTugOpen(); else ptTugClose();
+  if (PT.dial && !(V.phase === 'cards' && V.turn === me)) ptShut();
+  const show = V.phase === 'cheers' || V.phase === 'over', alive = V.alive[me];
+  const chip = q => { const x = V.cur[q], r = Math.min(100, x / V.cap * 100), tags = [q === me ? '你' : '', q === V.order[0] && V.alive[q] ? '先手' : '', V.turn === q ? '輪到' : '', !V.alive[q] ? '出局' : '', V.falls[q] ? `醉倒×${V.falls[q]}` : '', V.need[q] > 1 && !show ? '喝 2 杯' : '', V.on && !V.on[q] ? '離線' : ''].filter(Boolean).join('｜');
+    return `<div class="pt-chip ${q === me ? 'me' : ''} ${V.turn === q ? 'now' : ''} ${V.alive[q] ? '' : 'out'}"><div><b>${esc(V.names[q])}</b><span><strong>${x}</strong>/${V.cap}</span></div><i><u style="width:${r}%"></u></i><small>${tags || '&nbsp;'}</small></div>`; };
+  let body = '', who = ptName(V.turn);
+  const wait = PT.pend ? '<p class="duo-p text-center">傳送中…</p>' : '';
+  const nm = q => q === me ? '你' : esc(V.names[q]);
+  const log = V.log.length ? `<ul class="notes">${V.log.map(l => `<li>${l.p < 0 ? '' : `<b style="color:${l.p === me ? '#b8ff00' : '#ff85b8'}">${nm(l.p)}</b> `}${esc(l.t)}</li>`).join('')}</ul>` : '';
+  const list = `<div class="duo-list">桌上有：${V.list.map(c => `<span>${duoIcon(c)} ${esc(duoDrink(c))} <b>${duoNum(Party.conc({ card: c, mul: 1 }))}</b></span>`).join('')}</div>`;
+  const cupBtn = (c, i, f) => { const k = c.see, on = PT.picks.includes(i), own = c.owner >= 0 && V.phase === 'pick' ? V.names[c.owner] : '';
+    return `<button class="cup ${on ? 'cup-on' : ''}" ${f ? `onclick="${f}(${i})"` : 'disabled'} aria-label="${i + 1} 號杯">${own ? `<span class="cup-tag">${esc(own)}</span>` : ''}<span style="font-size:24px;line-height:1.1">${k ? duoIcon(k.card) : '🥃'}</span><b class="text-white">${k ? esc(duoDrink(k.card)) : `${i + 1} 號`}</b><span class="text-xs ${k ? 'text-[#ffd700]' : 'text-gray-400'}">${k ? `${i + 1} 號｜${duoNum(Party.conc(k))}${k.mul > 1 ? `（×${k.mul}）` : ''}` : '？？？'}</span></button>`; };
+  const cups = f => `<div class="duo-cups pt-cups">${V.cups.map((c, i) => cupBtn(c, i, f && f(c, i))).join('')}</div>`;
+  const head = (t, s) => `<h2 class="duo-h">${t}</h2>${s ? `<p class="duo-p">${s}</p>` : ''}`;
+  const opt = (kind, label, fn, dis) => btn(kind, label, fn, dis || PT.pend);
+  const skip = host && V.turn >= 0 && V.turn !== me && V.on && !V.on[V.turn] && Date.now() - (PT.S.phAt || 0) > 12000 ? `<div class="actions">${opt('ghost', `${esc(who)}離線了，跳過他`, "ptAct({k:'skip'})")}</div>` : '';
+  if (!alive && !show) body = head('你已經出局了', '可以繼續看大家喝，等下一場。') + list + cups() + log;
+  else if (V.phase === 'cards') {
+    const mine = V.turn === me, over = V.hand.length - PARTY.HAND, s = PT.sel !== null && V.hand[PT.sel], pos = V.order.indexOf(V.turn) + 1;
+    const gain = V.log.some(l => l.p === me) || !V.gain.length ? '' : `<p class="duo-p">🃏 獲得 ${V.gain.map(c => CARDS[c].name).join('、')}</p>`;
+    if (mine && over > 0) body = list + head(`丟棄 ${over} 張手牌`, `手牌最多 ${PARTY.HAND} 張，在下方點選要丟的牌，丟完才能用牌。別人看不到你丟了什麼。`) + gain + cups() + log + `<div class="actions">${opt('lime', `丟棄（已選 ${PT.drop.length} / ${over}）`, "ptAct({k:'drop',idxs:PT.drop.slice()})", PT.drop.length !== over)}</div>`;
+    else if (mine && PT.aim === 'who') body = head(`「${CARDS[s.id].name}」要對誰用？`, '') + `<div class="pt-who">${V.order.filter(q => q !== me).map(q => `<button onclick="ptWho(${q})"><b>${esc(V.names[q])}</b><span>醉意 ${V.cur[q]}</span></button>`).join('')}</div><div class="actions">${opt('ghost', '返回', 'ptSel(null)')}</div>`;
+    else {
+      body = list + (mine ? head(PT.aim ? `「${CARDS[s.id].name}」要用在哪一杯？` : '輪到你用牌', PT.aim ? '' : '點下面的手牌使用，張數不限，好了就按下方按鈕。') : head(`${esc(who)}正在用牌…`, `第 ${pos} / ${V.order.length} 個。${V.order.indexOf(me) > V.order.indexOf(V.turn) ? `還有 ${V.order.indexOf(me) - V.order.indexOf(V.turn)} 個人就輪到你。` : ''}`))
+        + gain + cups(c => PT.aim === 'cup' && !(s.id === 'inspect' && c.see) && !(s.id === 'demonBlessing' && c.see && c.see.card === 'water') ? 'ptCup' : '') + log
+        + (mine ? `<div class="actions">${PT.aim ? opt('ghost', '返回', 'ptSel(null)') : s ? '' : opt('lime', V.log.some(l => l.p === me) ? '用完了' : '不用牌', "ptAct({k:'done'})")}</div>` : skip);
+      if (mine && s && !PT.aim) body += `<div class="duo-card"><b>${CARDS[s.id].icon} ${CARDS[s.id].name}</b><p>${PARTY.CARDS[s.id].desc}</p>${s.err ? `<p style="color:#ff6b81">${s.err}</p>` : ''}<div class="actions">${opt('ghost', '返回', 'ptSel(null)')}${opt('main', '使用', 'ptUse()', !!s.err)}</div></div>`;
+    }
+  } else if (V.phase === 'tug') {
+    body = head('🔔🙌 拔河中…', V.tug.who.includes(me) ? '' : `${V.tug.who.map(q => esc(V.names[q])).join('、')} 正在拔河。`) + `<div id="pt-bars" class="pt-bars"></div>` + log + (host && Date.now() - (PT.S.tugAt || 0) > 15000 ? `<div class="actions">${opt('ghost', '不等了，用目前的次數判定', 'ptForce()')}</div>` : '');
+  } else if (V.phase === 'pick') {
+    const mine = V.turn === me, n = V.need[me];
+    body = list + (V.added ? `<p class="duo-p">桌上加了 ${V.added} 杯酒（有人要喝 2 杯）。</p>` : '') + head(mine ? `選 ${n} 杯` : `等${esc(who)}選杯…`, mine && V.kiss >= 0 ? `💋 你選的酒會由${esc(V.names[V.kiss])}喝掉。` : '') + cups(c => mine && c.owner < 0 ? 'ptPick' : '') + log
+      + (mine ? `<div class="actions">${opt('main', n > 1 ? '就是這兩杯' : '就是這杯', "ptAct({k:'pick',cups:PT.picks.slice()})", PT.picks.length !== n)}</div>` : skip);
+  } else if (V.phase === 'cheers' || V.phase === 'over') {
+    const row = q => { const r = V.res[q]; if (!r) return ''; const mix = r.cups.some(i => V.cups[i].see.card === 'spirit');
+      return `<div class="duo-res ${q === me ? '' : 'opp'}"><b>${esc(V.names[q])}${q === me ? '（你）' : ''}</b><div>${r.cups.length ? r.cups.map(i => `${duoIcon(V.cups[i].see.card)} ${esc(duoDrink(V.cups[i].see.card))} <b>${duoNum(Party.conc(V.cups[i].see))}</b>`).join('<br>') : '不用喝'}</div>${mix && q === me ? `<small>生命之水：倒${esc(duoDrink('pukeKiss'))}（濃度 5）</small>` : ''}${r.half ? '<small>🙌 雙手：總濃度減半</small>' : ''}<em>醉意 ${r.from} → ${r.to}</em>${r.fell ? `<small style="color:#ff6b81;font-weight:900">${V.mode === 'reset' ? '🥴 醉倒！罰喝一杯烈酒，醉意歸零' : V.mode === 'elim' && !V.alive[q] ? '🥴 醉倒出局' : '🥴 醉倒'}</small>` : ''}</div>`; };
+    const left = V.cups.filter(c => c.owner < 0);
+    if (V.phase === 'over') {
+      const R = V.rank, mine = R.find(x => x.p === me), win = mine && mine.rank === 1;
+      body = `<div class="text-center py-3"><div style="font-size:56px">${win ? '🏆' : '🥴'}</div><h2 class="text-2xl font-black text-white">${win ? '你贏了！' : `第 ${mine ? mine.rank : '-'} 名`}</h2></div><ol class="pt-rank">${R.map(x => `<li class="${x.p === me ? 'me' : ''}"><span>${x.rank}</span><b>${esc(V.names[x.p])}</b><em>${V.mode === 'reset' ? `醉倒 ${V.falls[x.p]} 次・` : ''}醉意 ${V.cur[x.p]}${V.mode === 'elim' && !V.alive[x.p] ? '・出局' : ''}</em></li>`).join('')}</ol><div class="duo-prep">共 ${V.round} 回合。💧 大家先喝杯水，休息一下再開下一場。</div>${host ? `<div class="actions mt-3">${opt('main', '再來一場', "ptAct({k:'again'})")}</div>` : '<p class="duo-p text-center mt-3">等房主開下一場…</p>'}`;
+    } else {
+      const waitN = V.order.filter(q => !V.ack[q]).length;
+      body = head(V.end ? '最後一杯，乾杯！' : '乾杯！', '照下面倒酒，一起喝。') + `<div class="pt-res">${V.order.map(row).join('')}</div>` + (left.length ? `<p class="duo-p">沒人喝的：${left.map(c => `${duoIcon(c.see.card)} ${esc(duoDrink(c.see.card))} ${duoNum(Party.conc(c.see))}`).join('、')}</p>` : '') + log
+        + `<div class="actions">${!V.order.includes(me) || V.ack[me] ? `<p class="duo-p text-center w-full">等其他 ${waitN} 人喝完…</p>` : opt('lime', V.res[me] && V.res[me].cups.length ? '喝完了' : '繼續', "ptAct({k:'ack'})")}</div>`
+        + (host && waitN && Date.now() - (PT.S.phAt || 0) > 15000 ? `<div class="actions">${opt('ghost', '不等了，下一回合', "ptAct({k:'skip'})")}</div>` : '');
+    }
+  }
+  const hand = V.phase === 'over' || !alive ? '' : `<div class="duo-hand"><div>你的手牌 ${V.hand.length}/${PARTY.HAND}</div><div class="hand-row">${V.hand.map((x, i) => `<button class="hand-card ${PT.sel === i || PT.drop.includes(i) ? 'hand-on' : ''}" style="${x.err && !(V.turn === me && V.phase === 'cards' && V.hand.length > PARTY.HAND) ? 'opacity:.5' : ''}" onclick="ptSel(${i})"><span>${CARDS[x.id].icon}</span><span class="nm">${CARDS[x.id].name}</span></button>`).join('') || '<p class="duo-p">沒有手牌</p>'}</div></div>`;
+  B.innerHTML = top + `<div class="pt-board">${V.names.map((_, q) => chip(q)).join('')}</div><div class="duo-main">${body}${wait}</div>` + hand + `<div class="duo-emo">${['🍻', '😂', '😱', '👏', '😈', '❤️'].map(e => `<button onclick="ptEmoji('${e}')" aria-label="傳送 ${e}">${e}</button>`).join('')}</div>`;
+  ptConn(); ptClock(); ptBars();
+}
+function ptSel(i) {
+  const V = PT.V; FX.tap();
+  if (i !== null && V.phase === 'cards' && V.turn === V.me && V.hand.length > PARTY.HAND) { const k = PT.drop.indexOf(i); if (k >= 0) PT.drop.splice(k, 1); else if (PT.drop.length < V.hand.length - PARTY.HAND) PT.drop.push(i); return ptDraw(); }
+  if (i !== null && !(V.phase === 'cards' && V.turn === V.me)) return toast(`${CARDS[V.hand[i].id].name}：${PARTY.CARDS[V.hand[i].id].desc}`);
+  PT.aim = null; PT.sel = i === PT.sel ? null : i; ptDraw();
+}
+function ptUse() { const s = PT.V.hand[PT.sel]; if (!s || s.err) return; const a = PARTY.CARDS[s.id].aim; if (a) { PT.aim = a; return ptDraw(); } ptAct({ k: 'use', i: PT.sel }); }
+function ptCup(cup) { const i = PT.sel; if (PT.V.hand[i].id === 'heavenCard') return ptDial(i, cup); ptAct({ k: 'use', i, cup }); }
+function ptWho(q) { ptAct({ k: 'use', i: PT.sel, cup: q }); }
+function ptPick(i) { const n = PT.V.need[PT.V.me], k = PT.picks.indexOf(i); if (k >= 0) PT.picks.splice(k, 1); else { if (PT.picks.length >= n) PT.picks.shift(); PT.picks.push(i); } FX.tap(); ptDraw(); }
+function ptForce() { if (PT.role !== 'host') return; Party.tugForce(PT.S, PT.got); ptPush(); }
+function ptHelp() { const o = $('duo-over'); o.innerHTML = `<div class="duo-sheet"><div class="duo-top"><b>👥 多人對飲玩法</b><button onclick="ptShut()">關閉</button></div>${PT.V ? `<p class="duo-prep mb-3">⏱ ${esc(ptOptText({ ...PT.V.opt, mode: PT.V.mode, rounds: PT.V.rounds }))}｜醉意上限 ${PT.V.cap}，嘔吐之吻要醉意 ${PT.V.req} 以上</p>` : ''}${ptRules()}</div>`; o.classList.remove('hidden'); }
+function ptShut() { PT.dial = null; $('duo-over').classList.add('hidden'); if (PT.tug) { clearInterval(PT.tug.timer); PT.tug = null; ptDraw(); } }
+function ptClock() {
+  const e = $('duo-clock'), V = PT.V; if (!e || !PT.role) return;
+  const live = V && PT.dl && (V.phase === 'cards' || V.phase === 'pick'), s = live ? Math.max(0, Math.ceil((PT.dl - Date.now()) / 1000)) : 0, me = live && V.turn === V.me;
+  const t = live ? `⏱ ${s}` : '';
+  if (e.textContent !== t) { const tick = e.textContent && me && s <= 5 && s > 0; e.textContent = t; e.className = live && s <= 5 ? 'hot' : ''; if (tick) FX.tap(); }
+}
+setInterval(() => {
+  if (!PT.role) return; ptClock();
+  const S = PT.S;
+  if (PT.role === 'host' && S && S.dl && Date.now() > S.dl + 800 && (S.phase === 'cards' || S.phase === 'pick')) { if (PT.dial && Party.turnOf(S) === 0) ptShut(); S.dl = 0; Party.timeout(S); ptPush(); }
+}, 250);
+
+/* ---------- 罪裁之秤轉盤 ---------- */
+function ptDial(i, cup) {
+  const r = PT.V.cur[PT.V.me] / PT.V.cap, off = Math.random() < 0.5 ? 0 : 1, cells = Array.from({ length: QTE.cells }, (_, k) => (k + off) % 2 === 0), st = 360 / QTE.cells;
+  const d = PT.dial = { i, cup, cells, pos: Math.random(), lap: QTE.lap.find(([x]) => r <= x)[1] * (1 + (Math.random() * 2 - 1) * QTE.jitter), run: false, end: false }; d.from = d.pos;
+  const o = $('duo-over'); o.innerHTML = `<div class="text-center w-full"><p class="font-black text-white text-lg mb-4">白色變成水，紅色變成生命之水</p><div class="qd-dial"><div class="qd-face" style="background:conic-gradient(${cells.map((w, k) => `${w ? '#f6f1e7' : '#c1121f'} ${k * st}deg ${(k + 1) * st}deg`).join(',')})"></div><div class="qd-pin" id="duo-pin"></div><div class="qd-hub"></div></div><p id="duo-dial-r" class="text-xl font-black text-white my-4" role="status">&nbsp;</p><button id="duo-dial-b" class="${BTN.lime}" style="min-width:200px;min-height:72px;font-size:24px" onpointerdown="event.preventDefault();ptSpin()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();ptSpin()}">開始</button></div>`;
+  o.classList.remove('hidden'); $('duo-pin').style.transform = `rotate(${d.pos * 360}deg)`;
+}
+function ptSpin() {
+  const d = PT.dial; if (!d || d.end) return;
+  if (!d.run) {
+    d.run = true; d.t0 = performance.now(); $('duo-dial-b').textContent = '停！'; FX.tap();
+    const f = now => { if (PT.dial !== d || d.end) return; d.pos = (d.from + Math.max(0, now - d.t0) / d.lap) % 1; $('duo-pin').style.transform = `rotate(${d.pos * 360}deg)`; if (now - d.t0 > QTE.ms) return ptSpin(); requestAnimationFrame(f); };
+    return requestAnimationFrame(f);
+  }
+  d.end = true; const w = d.cells[Math.min(QTE.cells - 1, Math.floor(d.pos * QTE.cells))];
+  $('duo-dial-r').textContent = w ? '變成水！' : '變成生命之水！'; $('duo-dial-b').disabled = true; w ? FX.card() : FX.bad();
+  setTimeout(() => { if (PT.dial !== d) return; ptShut(); ptAct({ k: 'use', i: d.i, cup: d.cup, water: w }); }, 1200);
+}
+
+/* ---------- 多人拔河：參加的人各點 5 秒，每場比賽都用同一個次數 ---------- */
+function ptTugOpen() {
+  const V = PT.V, key = `${V.round}-${V.tug.k}-${V.gid}`;
+  if (PT.tug && PT.tug.key === key) return;
+  PT.got = {}; const me = V.me, t = PT.tug = { key, n: 0, sent: -1, on: false, end: !!V.tug.fin[me] }, o = $('duo-over');
+  const what = [V.tug.H.includes(me) ? `🙌 ${V.tug.H.length} 個人都用了雙手，點最多的人喝 2 杯` : '', ...V.tug.duels.filter(d => d.includes(me)).map(([a, b]) => a === me ? `🔔 你對${esc(V.names[b])}搖鈴，贏了他喝 2 杯` : `🔔 ${esc(V.names[a])}對你搖鈴，輸了你喝 2 杯`)].filter(Boolean);
+  o.innerHTML = `<div class="text-center w-full"><p class="text-2xl font-black text-white">拔河！</p><p class="duo-p">${what.join('<br>')}</p><div id="pt-bars" class="pt-bars" style="max-width:420px;margin:12px auto"></div>
+    <p id="duo-tugt" class="text-4xl font-black text-[#ffd700] my-3" role="status">3</p><button id="duo-tugb" class="duo-tugbtn" disabled onpointerdown="event.preventDefault();ptTap()" onkeydown="if(!event.repeat&&(event.key===' '||event.key==='Enter')){event.preventDefault();ptTap()}">準備…</button></div>`;
+  o.classList.remove('hidden'); ptBars();
+  if (t.end) { $('duo-tugt').textContent = '等其他人…'; return; }
+  const t0 = Date.now() + 3000;
+  t.timer = setInterval(() => {
+    if (PT.tug !== t) return clearInterval(t.timer);
+    const e = Date.now() - t0;
+    if (e < 0) { const s = String(Math.ceil(-e / 1000)); if ($('duo-tugt').textContent !== s) { $('duo-tugt').textContent = s; FX.tap(); } return; }
+    if (!t.on) { t.on = true; $('duo-tugb').disabled = false; $('duo-tugb').textContent = '拉！'; FX.trick(); }
+    $('duo-tugt').textContent = (Math.max(0, PARTY.TUG - e) / 1000).toFixed(1);
+    if (t.n !== t.sent && Date.now() - (t.at || 0) > 400) { t.sent = t.n; t.at = Date.now(); DuoNet.send({ t: 'n', k: t.key, n: t.n, s: me }); }
+    if (e >= PARTY.TUG) {
+      clearInterval(t.timer); t.on = false; t.end = true; $('duo-tugb').disabled = true; $('duo-tugb').textContent = '時間到'; $('duo-tugt').textContent = '等其他人…';
+      DuoNet.send({ t: 'n', k: t.key, n: t.n, s: me, fin: 1 }); PT.got[me] = t.n; ptBars();
+      setTimeout(() => { if (PT.tug === t) ptAct({ k: 'tug', n: t.n, n2: PT.V.tug.k }); }, 400);
+    }
+  }, 50);
+}
+function ptTap() { const t = PT.tug; if (!t || !t.on) return; t.n++; PT.got[PT.V.me] = t.n; ptBars(); if (navigator.vibrate) navigator.vibrate(8); }
+function ptBars() {
+  const e = $('pt-bars'), V = PT.V; if (!e || !V || !V.tug) return;
+  const n = V.tug.who.map(q => PT.got[q] || 0), mx = Math.max(10, ...n);
+  e.innerHTML = V.tug.who.map((q, i) => `<div class="pt-bar ${q === V.me ? 'me' : ''}"><span>${esc(V.names[q])}</span><i><u style="width:${n[i] / mx * 100}%"></u></i><b>${n[i]}</b></div>`).join('');
+}
+function ptTugClose() {
+  if (!PT.tug) return; clearInterval(PT.tug.timer); PT.tug = null; $('duo-over').classList.add('hidden');
+  const V = PT.V, me = V.me, mine = V.log.filter(l => l.p < 0 && /拔河|🔔/.test(l.t) && l.t.includes(V.names[me]));
+  if (mine.length) splash(V.need[me] > 1 ? '🍻' : '😮‍💨', '拔河結果', mine.map(l => esc(l.t)).join('<br>'));
+}
+
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && PT.role) ptTick(); });
+window.addEventListener('online', () => PT.role && DuoNet.wake());
+function ptHash() { const m = location.hash.match(/^#party=([A-Za-z0-9]{6})$/); if (!m) return false; if (PT.role) return true; const s = store.get(K_PT), c = m[1].toUpperCase(); openParty(c); if (ptLive() && s && s.code === c) ptResume(); return true; }
+window.addEventListener('hashchange', ptHash);
+if (!ptHash() && ptLive() && store.get(K_PT)) { openParty(); ptResume(); }
   </script>
 </body>
 </html>
