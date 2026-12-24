@@ -417,7 +417,7 @@
           <!-- JS 動態生成 6 張酒卡設定 -->
         </div>
 
-        <p class="text-xs text-gray-300 mt-2 rounded-xl border border-[#ffd700]/30 bg-[#ffd700]/5 p-2 leading-relaxed">未滿18歲請勿飲酒🔞喝酒不開車，開車不喝酒⚠️</p>
+        <p class="text-xs text-gray-300 mt-2 rounded-xl border border-[#ffd700]/30 bg-[#ffd700]/5 p-2 leading-relaxed">未滿18歲請勿飲酒🔞喝酒不開車，開車不喝酒⚠️<br>請理性飲酒，飲酒應適量，勿勸酒、勿拼酒、勿勉強自己或他人喝酒。</p>
 
         <div class="actions mt-3">
           <button id="resume-btn" onclick="resumeGame()" class="hidden w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-white/10 border border-white/15 text-white font-bold">繼續上一場</button>
@@ -2042,7 +2042,7 @@ function openRulesModal() {
     sec('金幣', oddsTable(['惡魔醉意', '更改候補', '更換把戲（整組）'], [['≤50%', '免費 1 次<br>30、60、120…', '80、160、240…'], ['>50%', '免費 2 次<br>40、80、160…', '50% 免費 1 次<br>150、225、300…'], ['地獄火', '免費 1 次<br>80、160、320…', '210、350、490…']]) + ul(['確定候補 +20，存活 +30–50，上限 999', '地獄火：確定候補 +40，存活 +150，撐過最後一回合 +300'])) +
     sec('候補機率', oddsTable(['惡魔醉意', '已有淡酒', '淡酒', '中等', '烈酒'], POOL_ODDS.flatMap((b, i) => b.map((o, k) => [BANDS[i], k + ' 杯', ...o.map(x => x + '%')]))) + ul(['淡酒是濃度 2 以下，中等是 3～6，烈酒是 7 以上', '同一款最多 2 杯', '同級的酒，每款機率相同', '腦門沖擊的酒，要惡魔醉意超過上限 50% 才會出現', '惡魔醉意未過半時，至少一杯淡酒', '腦門沖擊的氣泡水會換掉其中一杯，不受以上條件限制', '醒酒水：每杯 33.3% 是水，1–2 杯', '天天天國地獄國：水、濃度 9 各一杯，第三杯各 50%'])) +
     sec('把戲機率', ul(['惡魔醉意 ≤25%：每 6 回合 10%', '≤50%：每 4 回合 50%', '≤75%：每 2 回合 80%', '>75%：每 2 回合必定', '惡魔醉意 ≤50% 一次一種，>50% 一次兩種；終局與地獄火期間依終局說明']) + oddsTable(['把戲', ...BANDS, `差≤${TRICK_NEAR}`], Object.keys(TRICKS).map(t => [TRICKS[t].name, ...TRICK_ODDS[t].map(x => x + '%')])) + ul([`「差≤${TRICK_NEAR}」：惡魔醉意離終局值 ${TRICK_NEAR} 以內，優先於 >75%`, EXCLUSIVE.map(t => TRICKS[t].name).join('、') + '：不會同時出現', `地獄火期間醒酒水固定 ${HELL_SOBER}%，其他照上表`, '終局觸發的把戲與地獄火期間，每抽一個有 25% 是放蕩不羈', '天天天國地獄國與戰慄的狂妄、顛倒是非與三倍狂歡，不會同時出現', '同一把戲不會連續兩回合，花金幣更換時例外；地獄火期間雙倍、三倍、狂妄、萬稅例外', '抽到三倍時，1% 同時出現雙倍（6 倍）；地獄火期間 5%，限一次'])) +
-    sec('喝酒安全', ul(['濃度是分數，不是酒精度數，每杯約 10 ml', '隨時可以換成水或無酒精飲料', '喝完不開車。有人叫不醒、呼吸變慢或嘴唇發紫：讓他側躺、不要離開，立刻打 119'])) +
+    sec('喝酒安全', ul(['濃度是分數，不是酒精度數，每杯約 10 ml', '隨時可以換成水或無酒精飲料', '喝完不開車。有人叫不醒、呼吸變慢或嘴唇發紫：讓他側躺、不要離開，立刻打 119', '請理性飲酒，飲酒應適量，勿勸酒、勿拼酒、勿勉強自己或他人喝酒。'])) +
     '<p class="text-xs text-gray-400 pt-3">非官方同好改編，靈感來自 PUKEY GODDESS SHOT TRICK，與原作團隊無關。</p>';
   $('rules-modal').classList.remove('hidden');
 }
@@ -2347,7 +2347,7 @@ function duoLobby(code) {
     <div class="flex gap-2 ${code ? 'mt-3' : ''}"><input id="duo-code" class="field text-center" style="margin:0;letter-spacing:4px;font-weight:900;text-transform:uppercase" maxlength="6" autocapitalize="characters" autocomplete="off" aria-label="房號" placeholder="房號" value="${esc(code)}"><button class="${BTN.lime}" style="white-space:nowrap" onclick="duoJoin()">加入</button></div>
     ${duoPrep()}<details class="sec"><summary>玩法</summary>${duoRules()}</details>`;
 }
-const duoPrep = () => `<div class="duo-prep"><b>各自準備</b><br>水，加上淡（濃度 1）、中等（3）、烈（5）三種酒。種類不夠就用同一種，也可以全部用無酒精飲料。每杯約 10 ml，可以同時開通話比較好玩。<br>未滿18歲請勿飲酒🔞喝酒不開車，開車不喝酒⚠️</div>`;
+const duoPrep = () => `<div class="duo-prep"><b>各自準備</b><br>水，加上淡（濃度 1）、中等（3）、烈（5）三種酒。種類不夠就用同一種，也可以全部用無酒精飲料。每杯約 10 ml，可以同時開通話比較好玩。<br>未滿18歲請勿飲酒🔞喝酒不開車，開車不喝酒⚠️<br>請理性飲酒，飲酒應適量，勿勸酒、勿拼酒、勿勉強自己或他人喝酒。</div>`;
 const duoRules = () => `<ul class="list-disc pl-5 space-y-1 text-sm text-gray-200 pb-3">${['每回合出現三杯酒，不能更換。內容公開，但不知道哪杯是哪杯', `每杯的機率：${DUO.ODDS.map(([k, p]) => `${k === 'water' ? '水' : `濃度 ${k}`} ${p}%`).join('、')}`, '先手用牌 → 後手用牌 → 先手選杯 → 後手選杯，張數不限，每回合交換先後手', `各自倒出選到的酒，乾杯後醉意增加；水會減 ${-DUO.WATER}`, `喝到的酒給你對應的牌，另外每回合後手必得一張查驗，先手 ${Math.round(DUO.PEEK1 * 100)}% 機率得到。手牌最多 ${DUO.HAND} 張，超過時，輪到你用牌前要先選牌丟棄`, `醉意超過 ${DUO.CAP} 就輸，兩人同時超過則平手`].map(x => `<li>${x}</li>`).join('')}</ul>
   <div class="space-y-2 text-sm text-gray-200 pb-3">${Object.entries(DUO.CARDS).map(([k, c]) => `<p><b class="text-white">${CARDS[k].icon} ${CARDS[k].name}</b><span class="text-gray-400">｜${esc(duoDrink(k))} 濃度 ${c.conc}${c.req ? `｜醉意 ≥${c.req}` : ''}</span><br>${c.desc}</p>`).join('')}</div>`;
 function duoGetName() { const n = $('duo-name').value.trim().slice(0, 10); if (!n) { toast('先填你的名字'); $('duo-name').focus(); return ''; } store.set('tsr-duo-name', n); return n; }
@@ -3638,6 +3638,7 @@ function bsLobby(code) {
     ${code ? '' : `<div class="duo-opt"><label>用牌倒數${sel('bs-tc', [[0, '不限時'], ...[15, 30, 60, 120].map(x => [x, x + ' 秒'])], +o.card || 0)}</label><label>選杯倒數${sel('bs-tp', [[0, '不限時'], ...[5, 10, 15].map(x => [x, x + ' 秒'])], +o.pick || 0)}</label></div>
       <button class="${BTN.main} w-full mt-3" onclick="bsHost()">開新房間</button><div class="duo-or">或輸入房號</div>`}
     <div class="flex gap-2 ${code ? 'mt-3' : ''}"><input id="duo-code" class="field text-center" style="margin:0;letter-spacing:4px;font-weight:900;text-transform:uppercase" maxlength="6" autocapitalize="characters" autocomplete="off" aria-label="房號" placeholder="房號" value="${esc(code)}"><button class="${BTN.lime}" style="white-space:nowrap" onclick="bsJoin()">加入</button></div>
+    <div class="duo-prep mt-3">未滿18歲請勿飲酒🔞喝酒不開車，開車不喝酒⚠️<br>請理性飲酒，飲酒應適量，勿勸酒、勿拼酒、勿勉強自己或他人喝酒。</div>
     <details class="sec mt-3"><summary>玩法</summary>${bsRules()}</details>`;
 }
 const bsRules = () => `<ul class="list-disc pl-5 space-y-1 text-sm text-gray-200 pb-3">${[
