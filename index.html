@@ -371,8 +371,8 @@
           🔊
         </button>
 
-        <button onclick="confirmResetGame()" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-[#ff1e42]/15 hover:bg-[#ff1e42]/30 border border-[#ff1e42]/40 text-[#ff6b81] transition">
-          重置
+        <button id="quit-btn" onclick="confirmResetGame()" class="hidden px-2.5 py-1.5 rounded-xl text-xs font-bold bg-[#ff1e42]/15 hover:bg-[#ff1e42]/30 border border-[#ff1e42]/40 text-[#ff6b81] transition">
+          離開遊戲
         </button>
       </div>
     </div>
@@ -1446,7 +1446,7 @@ function startGame(solo) {
   if (store.get(K_GAME)) ask('開新遊戲？', '會覆蓋上一場還沒結束的遊戲。', '開新遊戲', go); else go();
 }
 function resumeGame() { const s = store.get(K_GAME); if (s && s.v === 1) { G = s; G.drinks = fillDrinks(G.drinks); if (G.ban) { G.seal = { left: Math.min(SEAL_ROUNDS, G.ban.left), noFog: !!G.ban.noFog, fresh: false }; delete G.ban; } if (G.R.reserved === undefined) G.R.reserved = -1; if (G.finalCup === true) G.finalCup = FINAL_CUP_ROUNDS; G.hellfire = G.hellfire || 0; G.lastTricks = G.lastTricks || []; G.solo = !!G.solo; G.R.grabbed = G.R.grabbed || []; U = freshUI(); render(true); } }
-function confirmResetGame() { if (fog) return; if (!G) return resetDefaultDrinks(); ask('結束這場遊戲？', '目前的進度會清除，回到酒單設定。', '結束遊戲', quitGame); }
+function confirmResetGame() { if (fog) return; if (!G) return; ask('離開遊戲？', '目前的進度會清除，回到首頁。', '離開遊戲', quitGame); }
 function quitGame() { store.del(K_GAME); G = null; U = freshUI(); render(true); }
 
 /* ---------- 醉意值 ---------- */
@@ -1464,7 +1464,7 @@ function render(scroll) {
   if (on && G.solo) soloStep();
   syncGrab();
   $('phase-setup').classList.toggle('hidden', on); $('game-board').classList.toggle('hidden', !on);
-  for (const id of ['hud-round-badge', 'hud-coins-box']) $(id).classList.toggle('hidden', !on);
+  for (const id of ['hud-round-badge', 'hud-coins-box', 'quit-btn']) $(id).classList.toggle('hidden', !on);
   if (!on) { $('hud-status-bar').classList.add('hidden'); renderSetup(); }
   else {
     if (G.phase === 'over') store.del(K_GAME); else store.set(K_GAME, G);
@@ -1802,7 +1802,7 @@ function openFog() {
   $('brainfog-timer').textContent = (FOG.ms / 1000).toFixed(2) + 's';
   placeFog('demon', 0.5, 0.5); placeFog('player', 0.5, 0.78); fogVals(); fogBtns(false);
 }
-/** 腦霧期間鎖住底下整個畫面（含重置與 ±5） */
+/** 腦霧期間鎖住底下整個畫面（含離開遊戲與 ±5） */
 function lockForFog(on) { for (const s of ['header', 'main']) document.querySelector(s).inert = on; }
 function placeFog(who, x, y) {
   const el = $('bf-card-' + who), w = el.offsetWidth, h = el.offsetHeight;
@@ -3632,7 +3632,7 @@ function bsLobby(code) {
   const s = store.get(K_BS), back = s && Date.now() - s.at < 12 * 3600e3 && (!code || code === s.code), o = store.get('tsr-boss-opt') || {};
   const sel = (id, list, v) => `<select id="${id}" class="field">${list.map(([k, t]) => `<option value="${k}" ${String(k) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
   $('duo-body').innerHTML = `<div class="duo-top"><b>👹 BOSS討伐戰</b><button onclick="duoHide()">返回</button></div>
-    <p class="duo-p">3～8 人合作對抗電腦惡魔，規則和單人PVE一樣，每人一支手機，不用喝酒。開房間的手機當裁判，玩的時候請開著畫面。</p>
+    <p class="duo-p">3～8 人合作對抗電腦惡魔，規則和單人PVE一樣，每人一支手機。開房間的手機當裁判，玩的時候請開著畫面。</p>
     <label class="duo-p" for="duo-name">你的名字</label><input id="duo-name" class="field" maxlength="10" autocomplete="nickname" placeholder="最多 10 個字" value="${esc(duoName())}">
     ${back ? `<button class="${BTN.ghost} w-full mt-3" onclick="bsResume()">回到房間 ${esc(s.code)}</button>` : ''}
     ${code ? '' : `<div class="duo-opt"><label>用牌倒數${sel('bs-tc', [[0, '不限時'], ...[15, 30, 60, 120].map(x => [x, x + ' 秒'])], +o.card || 0)}</label><label>選杯倒數${sel('bs-tp', [[0, '不限時'], ...[5, 10, 15].map(x => [x, x + ' 秒'])], +o.pick || 0)}</label></div>
