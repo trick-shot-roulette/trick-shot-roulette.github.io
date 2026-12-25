@@ -327,6 +327,27 @@
     .bs-pickcards { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; } .bs-pickcards button { padding: 8px 2px; border-radius: 11px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06); color: #fff; font-size: 20px; display: flex; flex-direction: column; align-items: center; gap: 2px; } .bs-pickcards button span { font-size: 11px; } .bs-pickcards button.on { border-color: #b8ff00; background: rgba(184,255,0,.15); }
     .bs-fogbox { margin-top: 10px; padding: 10px; border-radius: 14px; border: 1px solid rgba(192,132,252,.6); background: rgba(80,30,120,.3); color: #fff; } .bs-fogbox b { display: block; } .bs-fogbox strong { display: block; font-size: 30px; margin: 2px 0 6px; }
     .modes button:nth-child(5) { grid-column: span 2; border-color: rgba(255,122,0,.7); background: linear-gradient(135deg,rgba(255,42,133,.15),rgba(255,122,0,.15)); }
+    /* PVE討伐 */
+    #raid-bar { background: rgba(20, 8, 26, .92); border: 1px solid rgba(255, 42, 133, .45); border-radius: 16px; padding: 10px 12px; }
+    #raid-bar.hidden, #raid-over.hidden { display: none; }
+    .rd-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; }
+    .rd-top b { color: #ff85b8; }
+    .rd-top button { margin-left: auto; font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.3); color: #ddd; }
+    .rd-rage { color: #ffd700; font-weight: 900; }
+    .rd-call { margin-top: 8px; padding: 6px 10px; border-radius: 10px; background: rgba(255, 42, 133, .18); color: #ffd0e4; font-size: 13px; }
+    .rd-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; justify-content: center; }
+    .rd-chip { display: inline-flex; flex-direction: column; align-items: center; padding: 4px 9px; border-radius: 10px; background: rgba(255,255,255,.07); font-size: 13px; color: #eee; }
+    .rd-chip small { font-size: 11px; color: #aaa; }
+    .rd-chip.me { outline: 1px solid #b8ff00; }
+    .rd-chip.dead { opacity: .55; }
+    #raid-over { position: fixed; inset: 0; z-index: 60; background: rgba(6, 2, 10, .86); display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .rd-box { width: min(420px, 100%); max-height: 90vh; overflow: auto; text-align: center; background: #150918; border: 1px solid rgba(255, 42, 133, .5); border-radius: 20px; padding: 22px 18px; }
+    .rd-box button { width: 100%; margin-top: 10px; }
+    .rd-fx { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #e9d5ff; }
+    .rd-vote { display: inline-flex; gap: 6px; margin-left: 6px; }
+    .rd-vote button { padding: 3px 10px; border-radius: 999px; background: #ff2a85; color: #fff; font-weight: 900; font-size: 12px; }
+    #raid-tug { position: fixed; inset: 0; z-index: 70; background: rgba(6, 2, 10, .9); display: flex; align-items: center; justify-content: center; padding: 20px; }
+    #raid-tug.hidden { display: none; }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
   </style>
 </head>
@@ -411,6 +432,7 @@
           <button onclick="openDuo()"><b>📱 雙人連線</b></button>
           <button onclick="openParty()"><b>👥 多人FFA</b></button>
           <button onclick="openBoss()"><b>👹 BOSS討伐戰</b></button>
+          <button onclick="openRaid()"><b>🛡️ PVE討伐</b></button>
         </div>
 
         <div id="setup-drinks-grid">
@@ -427,6 +449,7 @@
 
     <!-- ==================== 遊戲主畫面 (階段 1 ~ 6) ==================== -->
     <section id="game-board" class="hidden space-y-4 sm:space-y-5">
+      <div id="raid-bar" class="hidden"></div>
 
       <!-- 1. 雙方醉意值計量表 + 手動上下微調器 -->
       <div class="meters grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -706,7 +729,9 @@ const CONC_CAP = [99, 91, 83, 75];   // 單杯濃度上限，依惡魔醉意區�
 const DODGE = [null, null, { p: 0.1, conc: 15 }, { p: 0.2, conc: 30 }];   // 惡魔閃避嘔吐之吻，依惡魔醉意區間
 const HELL_REWARD = 150, HELL_CLEAR = 300;   // 地獄火期間每回合的存活獎勵；撐過最後一回合的特殊獎勵
 const COIN_CAP = 999;
-const BASE_CAP = { P: 75, D: 200 };   // 雙方的基礎醉意上限（也是終局醉意值）
+const BASE_CAP = { P: 75, D: 200 };
+const handLimit = g => HAND_LIMIT + (g.handPlus || 0);   // PVE討伐的「鏡花水月」會讓手牌上限永久 +1
+const gameKey = () => G && G.coop ? 'tsr-raid-game' : K_GAME;   // PVE討伐的桌子另外存，不會蓋掉單人存檔   // 雙方的基礎醉意上限（也是終局醉意值）
 /* 惡魔搶杯 %：依惡魔醉意區間；secs 對應 GRAB_SECS 各區間的機率，區間內各秒機率相同 */
 const GRAB_SECS = [[3, 5], [6, 10], [11, 15], [16, 20]];
 const GRAB = [
@@ -930,11 +955,11 @@ const E = {
   },
   takeRandom(g) { return g.hand.splice(Math.floor(E.rnd() * g.hand.length), 1)[0]; },
   toDiscardOrPool(g) {
-    if (g.hand.length > HAND_LIMIT) { g.phase = 'discard'; return; }
+    if (g.hand.length > handLimit(g)) { g.phase = 'discard'; return; }
     E.toTricks(g);
   },
   discard(g, idxs) {
-    if (new Set(idxs).size !== g.hand.length - HAND_LIMIT) return false;
+    if (new Set(idxs).size !== g.hand.length - handLimit(g)) return false;
     g.hand = g.hand.filter((_, i) => !idxs.includes(i));
     E.toDiscardOrPool(g);
     return true;
@@ -1453,7 +1478,7 @@ function quitGame() { store.del(K_GAME); G = null; U = freshUI(); render(true); 
 function adjustIntox(who, n) {
   if (G.solo || fog) return;   // 腦霧期間只能用腦霧面板的 ±1
   const s = who === 'demon' ? G.D : G.P;
-  s.cur = Math.min(999, Math.max(0, s.cur + n)); FX.tap(); store.set(K_GAME, G); renderHUD();
+  s.cur = Math.min(999, Math.max(0, s.cur + n)); FX.tap(); store.set(gameKey(), G); renderHUD();
   if (G.phase === 'cards' || G.phase === 'settle') { renderStage(); renderHand(); }
 }
 
@@ -1467,7 +1492,7 @@ function render(scroll) {
   for (const id of ['hud-round-badge', 'hud-coins-box', 'quit-btn']) $(id).classList.toggle('hidden', !on);
   if (!on) { $('hud-status-bar').classList.add('hidden'); renderSetup(); }
   else {
-    if (G.phase === 'over') store.del(K_GAME); else store.set(K_GAME, G);
+    if (G.coop) store.set('tsr-raid-game', G); else if (G.phase === 'over') store.del(K_GAME); else store.set(gameKey(), G);
     renderHUD(); renderPool(); renderHand(); renderStage(); renderDrawer();
   }
   if (scroll) { window.scrollTo({ top: 0, behavior: 'instant' }); $('play-box').scrollTop = 0; }
@@ -1577,7 +1602,7 @@ const STAGES = {
       btn('lime', `確定加選（${n} / ${REQUIEM_HAND}）`, 'go.reqOk()'));
   },
   discard() {
-    const need = G.hand.length - HAND_LIMIT;
+    const need = G.hand.length - handLimit(G);
     return stageHTML('玩家', `丟棄 ${need} 張手牌`, '在下方點選要丟的牌。', notesHTML(),
       btn('lime', `丟棄（已選 ${U.discard.length} / ${need}）`, 'go.discard()', U.discard.length !== need));
   },
@@ -1785,7 +1810,7 @@ function stopQte() {
   const q = qte, water = q.cells[Math.min(QTE.cells - 1, Math.floor(q.pos * QTE.cells))]; q.done = true;
   $('qte-btn').disabled = true; $('qte-result').innerHTML = water ? '變成水！' : '變成生命之水！';
   water ? FX.clink() : FX.trick();
-  q.msg = E.useCard(G, q.i, q.cup, water); store.set(K_GAME, G);   // 先存檔，重新整理也不能反悔
+  q.msg = E.useCard(G, q.i, q.cup, water); store.set(gameKey(), G);   // 先存檔，重新整理也不能反悔
   if (G.solo) { setTimeout(closeQte, 1100); return; }
   // 雙人模式：停在這裡，等現場換好酒再繼續（這段時間惡魔搶杯暫停）
   $('qte-result').innerHTML += `<span class="block text-base font-bold text-gray-200 mt-2">${water ? `把 ${cupLabel(q.cup)}換成一杯水。` : `把 ${cupLabel(q.cup)}換成${spiritRecipe(G.drinks)}。`}</span>`;
@@ -1830,7 +1855,7 @@ function adjustIntoxBrainFog(who, n) {
   const now = performance.now();
   if (now < (fog.cool[who] || 0)) return;
   fog.cool[who] = now + FOG.cool;
-  const s = who === 'demon' ? G.D : G.P; s.cur = Math.min(999, Math.max(0, s.cur + n)); FX.tap(); fogVals(); store.set(K_GAME, G);
+  const s = who === 'demon' ? G.D : G.P; s.cur = Math.min(999, Math.max(0, s.cur + n)); FX.tap(); fogVals(); store.set(gameKey(), G);
   placeFog(who, 0.2 + Math.random() * 0.6, who === 'demon' ? 0.4 + Math.random() * 0.15 : 0.7 + Math.random() * 0.2);
 }
 
@@ -1855,7 +1880,7 @@ function quipHTML() {
 function soloStep() {
   if (G.phase === 'pour') E.startCards(G);
   if (G.phase === 'drank') E.confirmDrank(G, G.R.playerPicks, G.R.dealerPicks);
-  if (G.phase === 'settle') { G.P.cur = G.R.settle.pTo; G.D.cur = G.R.settle.dTo; }
+  if (G.phase === 'settle' && !G.coop) { G.P.cur = G.R.settle.pTo; G.D.cur = G.R.settle.dTo; }   // PVE討伐由房主統一結算
   const R = G.R;
   if (G.phase === 'draw' && !R.fog) while (R.dealerPicks.length < R.dealerN) {   // 直接抽好，不演出挑酒過程
     E.draw(G, E.pick(R.drawMap.map((c, k) => k).filter(k => !R.dealerPicks.includes(R.drawMap[k]))));
@@ -1882,7 +1907,7 @@ function syncGrab() {
     const g = G.R.grab, was = Math.ceil(g.left / 1000); g.left -= dt;
     const sec = Math.max(0, Math.ceil(g.left / 1000));
     if (sec !== was) {
-      store.set(K_GAME, G);
+      store.set(gameKey(), G);
       if ($('grab-sec')) { $('grab-sec').textContent = sec; if (sec <= 5) tone(sec <= 3 ? 880 : 660, 0.07, 'square', 0, 0.03); }
     }
     if (g.left <= 0) doGrab();
@@ -1985,7 +2010,7 @@ const go = {
     FX.tap();
     if (G.phase === 'discard') {
       const k = U.discard.indexOf(i);
-      if (k >= 0) U.discard.splice(k, 1); else if (U.discard.length < G.hand.length - HAND_LIMIT) U.discard.push(i);
+      if (k >= 0) U.discard.splice(k, 1); else if (U.discard.length < G.hand.length - handLimit(G)) U.discard.push(i);
       renderHand(); renderStage(); return;
     }
     if (G.phase === 'keep') { U.keep = U.keep === i ? null : i; renderHand(); renderStage(); return; }
@@ -2057,6 +2082,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeRules
   render();
 })();
 
+/** 連線模式的手牌上限，依開局人數：2 人 7、3～4 人 8、5～6 人 9、7～8 人 10 */
+const handCap = n => n <= 2 ? 7 : n <= 4 ? 8 : n <= 6 ? 9 : 10;
 /* ===== 連線對飲：規則引擎（沒有惡魔；房主的手機負責計算） ===== */
 /* T_CARD／T_PICK：可選的倒數秒數（0＝不限時） */
 const DUO = {
@@ -2331,12 +2358,12 @@ const duoIcon = c => c === 'water' ? '💧' : c === 'spirit' ? '🔥' : CARDS[c]
 function duoSave() { if (DU.role) store.set(K_DUO, { role: DU.role, code: DU.code, me: DuoNet.me, guest: DU.guest, oppName: DU.oppName, S: DU.S, aid: DU.aid, at: Date.now() }); }
 
 function openDuo(code) {
-  let inParty = false; try { inParty = !!(PT.role || BS.role); } catch (e) { /* 多人模式還沒載入 */ }
+  let inParty = false; try { inParty = !!(PT.role || BS.role || RD.role); } catch (e) { /* 多人模式還沒載入 */ }
   if (inParty) return toast('你還在多人FFA的房間裡，先離開再開雙人房間');
   $('duo').classList.remove('hidden'); document.body.style.overflow = 'hidden';
   if (!DU.role) duoLobby(code || '');
 }
-function duoHide() { $('duo').classList.add('hidden'); document.body.style.overflow = ''; if (/^#(duo|party|boss)/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); }
+function duoHide() { $('duo').classList.add('hidden'); document.body.style.overflow = ''; if (/^#(duo|party|boss|raid)/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); }
 function duoLobby(code) {
   const s = store.get(K_DUO), back = s && Date.now() - s.at < 12 * 3600e3 && (!code || code === s.code);
   $('duo-body').innerHTML = `<div class="duo-top"><b>📱 雙人連線</b><button onclick="duoHide()">返回</button></div>
@@ -2662,7 +2689,7 @@ const Party = {
   },
   turnOf(S) { return S.order[S.ti]; },
   error(S, p, id) {
-    if (S.hand[p].length > PARTY.HAND) return `先丟棄 ${S.hand[p].length - PARTY.HAND} 張手牌。`;
+    if (S.hand[p].length > handCap(S.n)) return `先丟棄 ${S.hand[p].length - handCap(S.n)} 張手牌。`;
     if (id === 'pukeKiss' && S.cur[p] < S.req) return `醉意要 ${S.req} 以上才能用。`;
     if (id === 'bothHands') return S.hands[p] ? '這回合已經用過了。' : '';
     if (id === 'chaosBell') return S.bell[p] >= 0 ? '這回合已經用過了。' : '';
@@ -2699,12 +2726,12 @@ const Party = {
   },
   drop(S, p, idxs) {
     const h = S.hand[p], u = Array.isArray(idxs) ? [...new Set(idxs)] : [];
-    if (S.phase !== 'cards' || Party.turnOf(S) !== p || u.length !== h.length - PARTY.HAND || u.some(i => !Number.isInteger(i) || !h[i])) return false;
+    if (S.phase !== 'cards' || Party.turnOf(S) !== p || u.length !== h.length - handCap(S.n) || u.some(i => !Number.isInteger(i) || !h[i])) return false;
     S.hand[p] = h.filter((_, i) => !u.includes(i)); S.step++;
     return true;
   },
   done(S, p) {
-    if (S.phase !== 'cards' || Party.turnOf(S) !== p || S.hand[p].length > PARTY.HAND) return false;
+    if (S.phase !== 'cards' || Party.turnOf(S) !== p || S.hand[p].length > handCap(S.n)) return false;
     S.ti++; S.step++;
     if (S.ti >= S.order.length) Party.afterCards(S);
     return true;
@@ -2813,7 +2840,7 @@ const Party = {
   timeout(S) {
     if (S.phase === 'cards') {
       const p = Party.turnOf(S), h = S.hand[p];
-      while (h.length > PARTY.HAND) h.splice(Party.int(h.length), 1);
+      while (h.length > handCap(S.n)) h.splice(Party.int(h.length), 1);
       S.log.push({ p, t: '時間到，自動結束用牌' });
       return Party.done(S, p);
     }
@@ -2884,7 +2911,7 @@ const ptRules = o => `<ul class="list-disc pl-5 space-y-1 text-sm text-gray-200 
   '大家依序用牌，再依序選杯；先手每回合往下輪一個人，最後選杯的人還有兩杯可以挑', `${PARTY.SHUFFLE} 人以上開房時可以選「隨機順序」：每回合重新抽籤決定行動順序`,
   `水會減 ${-PARTY.WATER}，單杯濃度最多 ${PARTY.MAXC}`,
   '喝到的酒給你對應的牌。每回合最後選杯的人必得一張查驗，其他人 33% 機率得到',
-  `手牌最多 ${PARTY.HAND} 張，超過時，輪到你用牌前要先選牌丟棄`,
+  `手牌上限依人數：3～4 人 8 張、5～6 人 9 張、7～8 人 10 張（這局 ${handCap(PT.players.length || 3)} 張）。超過時，輪到你用牌前要先選牌丟棄`,
   '別人看不到你用了什麼牌、手上有幾張，乾杯時才全部公開',
   '醉意上限依人數和勝負方式不同，開局後顯示在畫面上',
   '分勝負：「第一個醉倒的人輸」有人超過上限就結束；「淘汰到剩一人」醉倒的人出局旁觀；「醉倒罰一杯後歸零」醉倒罰喝一杯烈酒、醉意歸零，回合數到了比醉倒次數最少'
@@ -3041,9 +3068,9 @@ function ptDraw() {
   const skip = host && V.turn >= 0 && V.turn !== me && V.on && !V.on[V.turn] && Date.now() - (PT.S.phAt || 0) > 12000 ? `<div class="actions">${opt('ghost', `${esc(who)}離線了，跳過他`, "ptAct({k:'skip'})")}</div>` : '';
   if (!alive && !show) body = head('你已經出局了', '可以繼續看大家喝，等下一場。') + list + cups() + log;
   else if (V.phase === 'cards') {
-    const mine = V.turn === me, over = V.hand.length - PARTY.HAND, s = PT.sel !== null && V.hand[PT.sel], pos = V.order.indexOf(V.turn) + 1;
+    const mine = V.turn === me, over = V.hand.length - handCap(V.names.length), s = PT.sel !== null && V.hand[PT.sel], pos = V.order.indexOf(V.turn) + 1;
     const gain = V.log.some(l => l.p === me) || !V.gain.length ? '' : `<p class="duo-p">🃏 獲得 ${V.gain.map(c => CARDS[c].name).join('、')}</p>`;
-    if (mine && over > 0) body = list + head(`丟棄 ${over} 張手牌`, `手牌最多 ${PARTY.HAND} 張，在下方點選要丟的牌，丟完才能用牌。別人看不到你丟了什麼。`) + gain + cups() + log + `<div class="actions">${opt('lime', `丟棄（已選 ${PT.drop.length} / ${over}）`, "ptAct({k:'drop',idxs:PT.drop.slice()})", PT.drop.length !== over)}</div>`;
+    if (mine && over > 0) body = list + head(`丟棄 ${over} 張手牌`, `手牌最多 ${handCap(V.names.length)} 張，在下方點選要丟的牌，丟完才能用牌。別人看不到你丟了什麼。`) + gain + cups() + log + `<div class="actions">${opt('lime', `丟棄（已選 ${PT.drop.length} / ${over}）`, "ptAct({k:'drop',idxs:PT.drop.slice()})", PT.drop.length !== over)}</div>`;
     else if (mine && PT.aim === 'who') body = head(`「${CARDS[s.id].name}」要對誰用？`, '') + `<div class="pt-who">${V.order.filter(q => q !== me).map(q => `<button onclick="ptWho(${q})"><b>${esc(V.names[q])}</b><span>醉意 ${V.cur[q]}</span></button>`).join('')}</div><div class="actions">${opt('ghost', '返回', 'ptSel(null)')}</div>`;
     else {
       body = list + (mine ? head(PT.aim ? `「${CARDS[s.id].name}」要用在哪一杯？` : '輪到你用牌', PT.aim ? '' : '點下面的手牌使用，張數不限，好了就按下方按鈕。') : head(`${esc(who)}正在用牌…`, `第 ${pos} / ${V.order.length} 個。${V.order.indexOf(me) > V.order.indexOf(V.turn) ? `還有 ${V.order.indexOf(me) - V.order.indexOf(V.turn)} 個人就輪到你。` : ''}`))
@@ -3072,13 +3099,13 @@ function ptDraw() {
         + (host && waitN && Date.now() - (PT.S.phAt || 0) > 15000 ? `<div class="actions">${opt('ghost', '不等了，下一回合', "ptAct({k:'skip'})")}</div>` : '');
     }
   }
-  const hand = V.phase === 'over' || !alive ? '' : `<div class="duo-hand"><div>你的手牌 ${V.hand.length}/${PARTY.HAND}</div><div class="hand-row">${V.hand.map((x, i) => `<button class="hand-card ${PT.sel === i || PT.drop.includes(i) ? 'hand-on' : ''}" style="${x.err && !(V.turn === me && V.phase === 'cards' && V.hand.length > PARTY.HAND) ? 'opacity:.5' : ''}" onclick="ptSel(${i})"><span>${CARDS[x.id].icon}</span><span class="nm">${CARDS[x.id].name}</span></button>`).join('') || '<p class="duo-p">沒有手牌</p>'}</div></div>`;
+  const hand = V.phase === 'over' || !alive ? '' : `<div class="duo-hand"><div>你的手牌 ${V.hand.length}/${handCap(V.names.length)}</div><div class="hand-row">${V.hand.map((x, i) => `<button class="hand-card ${PT.sel === i || PT.drop.includes(i) ? 'hand-on' : ''}" style="${x.err && !(V.turn === me && V.phase === 'cards' && V.hand.length > handCap(V.names.length)) ? 'opacity:.5' : ''}" onclick="ptSel(${i})"><span>${CARDS[x.id].icon}</span><span class="nm">${CARDS[x.id].name}</span></button>`).join('') || '<p class="duo-p">沒有手牌</p>'}</div></div>`;
   B.innerHTML = top + `<div class="pt-board">${V.names.map((_, q) => chip(q)).join('')}</div><div class="duo-main">${body}${wait}</div>` + hand + `<div class="duo-emo">${['🍻', '😂', '😱', '👏', '😈', '❤️'].map(e => `<button onclick="ptEmoji('${e}')" aria-label="傳送 ${e}">${e}</button>`).join('')}</div>`;
   ptConn(); ptClock(); ptBars();
 }
 function ptSel(i) {
   const V = PT.V; FX.tap();
-  if (i !== null && V.phase === 'cards' && V.turn === V.me && V.hand.length > PARTY.HAND) { const k = PT.drop.indexOf(i); if (k >= 0) PT.drop.splice(k, 1); else if (PT.drop.length < V.hand.length - PARTY.HAND) PT.drop.push(i); return ptDraw(); }
+  if (i !== null && V.phase === 'cards' && V.turn === V.me && V.hand.length > handCap(V.names.length)) { const k = PT.drop.indexOf(i); if (k >= 0) PT.drop.splice(k, 1); else if (PT.drop.length < V.hand.length - handCap(V.names.length)) PT.drop.push(i); return ptDraw(); }
   if (i !== null && !(V.phase === 'cards' && V.turn === V.me)) return toast(`${CARDS[V.hand[i].id].name}：${PARTY.CARDS[V.hand[i].id].desc}`);
   PT.aim = null; PT.sel = i === PT.sel ? null : i; ptDraw();
 }
@@ -3162,21 +3189,29 @@ window.addEventListener('online', () => PT.role && DuoNet.wake());
 function ptHash() { const m = location.hash.match(/^#party=([A-Za-z0-9]{6})$/); if (!m) return false; if (PT.role) return true; const s = store.get(K_PT), c = m[1].toUpperCase(); openParty(c); if (ptLive() && s && s.code === c) ptResume(); return true; }
 window.addEventListener('hashchange', ptHash);
 if (!ptHash() && ptLive() && store.get(K_PT)) { openParty(); ptResume(); }
-/* ===== BOSS討伐戰：規則引擎（3～8 人合作對抗電腦惡魔；沿用單人PVE的規則與 E 的共用函式） ===== */
+CARDS.cover = { name: '代喝', icon: '🤝', conc: 0, req: 0, drink: '互助牌', desc: '選一位隊友，這回合他喝下的醉意全部改由你承擔（他仍拿得到酒詭牌）。討伐戰限定。' };
+CARDS.share = { name: '分攤', icon: '🍻', conc: 0, req: 0, drink: '互助牌', desc: '這回合全隊喝下的醉意加總後，平均分給每個活著的人（無條件進位）。每回合限一次。討伐戰限定。' };
+/* ===== BOSS討伐戰：規則引擎（2～8 人合作對抗電腦惡魔；沿用單人PVE的規則與 E 的共用函式） ===== */
 const BOSS = {
-  MIN: 3, MAX: 8,
-  REQ_USES: { 3: 1, 4: 1, 5: 2, 6: 2, 7: 3, 8: 3 },   // 全隊共用的鎮魂曲次數
-  DCAP: { 3: 55, 4: 85, 5: 165, 6: 155, 7: 220, 8: 300 },   // 惡魔醉意上限（依模擬調成玩家勝率約 50%、約 20 回合）
-  DN: { 3: 1, 4: 1, 5: 2, 6: 2, 7: 2, 8: 3 },   // 惡魔每回合基本喝幾杯
+  MIN: 2, MAX: 8,
+  REQ_USES: { 2: 1, 3: 1, 4: 1, 5: 2, 6: 2, 7: 3, 8: 3 },   // 全隊共用的鎮魂曲次數
+  PCAP: { 2: 75, 3: 75, 4: 75, 5: 75, 6: 75, 7: 75, 8: 75 },   // 玩家醉意上限（和單人PVE一樣）
+  RATIO: { 2: 2.7, 3: 2.7, 4: 2.7, 5: 2.7, 6: 2.7, 7: 2.7, 8: 2.7 },   // 惡魔上限 = 倍數 × 人數 × 玩家上限
+  DN: { 2: 3.36, 3: 4.485, 4: 6.345, 5: 7.98, 6: 10.18, 7: 11.07, 8: 13.07 },   // 依模擬調成玩家勝率 2 人約 55% → 8 人約 35%   // 惡魔每回合喝幾杯（小數＝機率進位）
+  // 酒越喝越烈：前幾回合候補常出現水，後段烈酒越來越多
+  ESC: { warm: 8, warmWater: 0.3, hot: 20, hotStep: 0.03, hotMax: 0.6 },
+  // 惡魔反擊：每隔幾回合，隨機挑幾個人醉意上升；人越多越常、越多人
+  SKILL: { 2: [5, 1, 4], 3: [5, 1, 5], 4: [4, 2, 5], 5: [4, 2, 6], 6: [3, 2, 6], 7: [3, 3, 6], 8: [3, 3, 7] },   // [每幾回合, 幾個人, 醉意 +多少]
+  MUTUAL: 0.15,   // 每回合開始，每人拿到一張互助牌（代喝／分攤）的機率
   FOG_MAX: 12   // 腦霧限時調整：每邊最多調整的量（5 秒、按鈕延遲 0.42 秒）
 };
 const B$ = {
   rnd: () => E.rnd(),
   newGame(names, opt) {
-    const n = names.length, cap = BOSS.DCAP[n] || 200, o = opt || {};
+    const n = names.length, cap = Math.round(BOSS.RATIO[n] * n * BOSS.PCAP[n]), o = opt || {};
     const B = {
       v: 1, n, names, drinks: E.defaultDrinks(), phase: 'pool', round: 0, opt: { card: [15, 30, 60, 120].includes(o.card) ? o.card : 0, pick: [5, 10, 15].includes(o.pick) ? o.pick : 0 },
-      pl: names.map(() => ({ P: { cur: 0, cap: BASE_CAP.P, fin: BASE_CAP.P }, hand: ['inspect'], alive: true, calm: 0 })),
+      pl: names.map(() => ({ P: { cur: 0, cap: BOSS.PCAP[n], fin: BOSS.PCAP[n] }, hand: ['inspect'], alive: true, calm: 0 })),
       D: { cur: 0, cap, fin: cap }, coins: 500, uses: BOSS.REQ_USES[n] || 1, first: Math.floor(E.rnd() * n),
       progress: 0, forceTrick: false, finalCup: 0, hellfire: 0, done: {}, pending: [], saved: [], seal: null, busted: false, lastTricks: [], R: null, result: null, step: 0, rev: 0
     };
@@ -3208,7 +3243,7 @@ const B$ = {
     }
     const arr = E.has(B, 'arrogance'), sober = E.has(B, 'sober'), band = E.band(B);
     const allowed = arr ? ds.filter(d => d.conc >= Math.min(5, max)) : ds, lowConc = Math.max(2, min), isLow = id => id !== 'water' && ds.find(d => d.id === id).conc <= lowConc;
-    const needLow = !arr && B.D.cur < 0.5 * B.D.cap;
+    const needLow = !arr && B.D.cur < 0.5 * B.D.cap, esc = B$.esc(B);
     while (pool.length < k) {
       const lows = pool.filter(isLow).length, unmet = [];
       if (sober && !count('water')) unmet.push('water');
@@ -3216,6 +3251,8 @@ const B$ = {
       const force = unmet.length >= k - pool.length ? E.pick(unmet) : null;
       if (force === 'water' || (!force && sober && count('water') < cap2 && E.rnd() < 1 / 3)) { pool.push('water'); continue; }
       if (force === 'low') { pool.push(pickOf(allowed.filter(d => isLow(d.id)))); continue; }
+      if (!force && esc.water && E.rnd() < esc.water) { pool.push('water'); continue; }
+      if (!force && esc.strong && E.rnd() < esc.strong) { const top = allowed.filter(d => E.level(d) === 2); if (top.length) { pool.push(E.pickDrink(top).id); continue; } }
       const ok = allowed.filter(d => count(d.id) < cap2), cand = ok.length ? ok : allowed;
       const lv = E.weighted([0, 1, 2].filter(l => cand.some(d => E.level(d) === l)), l => POOL_ODDS[band][Math.min(2, Math.floor(lows * 3 / k))][l]);
       pool.push(E.pickDrink(cand.filter(d => E.level(d) === lv)).id);
@@ -3223,9 +3260,18 @@ const B$ = {
     return pool;
   },
   /** 候補杯數：活著的人＋惡魔 1 杯＋多一杯；賣身契保留的酒另外加上去 */
-  poolSize(B) { return B$.live(B).length + B$.dn(B) + 1; },
-  lose(B) { return B.n <= 4 ? B.n : Math.ceil(B.n / 2); },   // 3～4 人全滅才輸；5 人以上一半醉倒就輸
-  dn(B) { return B.dn || BOSS.DN[B.n] || 1; },
+  /** 酒勁：熱身（多水）→ 正常 → 上頭（烈酒越來越多） */
+  esc(B) {
+    const e = BOSS.ESC, r = B.round;
+    if (r <= e.warm) return { name: '熱身', water: e.warmWater, strong: 0 };
+    if (r <= e.hot) return { name: '正常', water: 0, strong: 0 };
+    return { name: '上頭', water: 0, strong: Math.min(e.hotMax, (r - e.hot) * e.hotStep) };
+  },
+  skill(B) { const [every, k, hit] = BOSS.SKILL[B.n]; return { every, k, hit, left: every - (B.round % every) }; },
+  poolSize(B) { return B$.live(B).length * 3 + 1; },   // 候補固定「活著的人數 ×3＋1」杯，不能更換
+  lose(B) { return B.n <= 4 ? B.n : Math.ceil(B.n / 2); },   // 2～4 人全滅才輸；5 人以上一半醉倒就輸
+  dn(B) { return B.dn || BOSS.DN[B.n] || 1; },   // 可以是小數：例如 2.4 = 每回合 60% 喝 2 杯、40% 喝 3 杯
+  rollDn(B) { const x = B$.dn(B), f = Math.floor(x); return f + (E.rnd() < x - f ? 1 : 0); },
   makePool(B) { const R = B.R; R.pool = B$.genPool(B, B$.poolSize(B)); if (R.soda !== null && R.soda !== undefined) { const i = R.pool.findIndex((d, k) => R.pool.indexOf(d) !== R.pool.lastIndexOf(d)); R.pool[i >= 0 ? i : E.int(0, R.pool.length - 1)] = 'soda'; } },
 
   /* ---------- 回合開始 ---------- */
@@ -3237,9 +3283,9 @@ const B$ = {
     const R = B.R = {
       notes: [], finales: [], tricks: [], offered: [], nTricks: 0, changes: 0, trickDone: false, cancelled: false, rerolls: 0, pool: [], cups: [], whisper: 0,
       lock: {}, order, ti: 0, pi: 0, need: {}, dealerN: 1, grab: null, grabbed: [], fog: -1, fogAdj: false, fogFailed: false, puke: {}, immolate: -1, contract: {}, reserved: {},
-      rush: false, both: {}, belled: false, picks: {}, dealerPicks: [], settle: null, kept: {}, soda: null, wait: [], ack: {}, used: {}, msg: {}, concCap: 0
+      rush: false, both: {}, cover: {}, shared: false, belled: false, picks: {}, dealerPicks: [], settle: null, kept: {}, soda: null, wait: [], ack: {}, used: {}, msg: {}, concCap: 0
     };
-    order.forEach(p => { R.need[p] = 1; }); R.dealerN = B$.dn(B);
+    order.forEach(p => { R.need[p] = 1; }); R.dealerN = Math.min(B$.rollDn(B), B$.poolSize(B) - order.length);   // 不會超過大家選完後剩下的杯數
     if (prev) for (const p of live) {
       const pl = B.pl[p], got = [];
       if (prev.puke[p] !== undefined) { const two = E.rnd() < PUKE_TWO; pl.hand = two ? ['inspect', 'inspect'] : ['inspect']; B$.note(B, `💋 嘔吐之吻餘韻：只有${two ? '兩' : '一'}張「查驗」。`, p); continue; }
@@ -3251,6 +3297,7 @@ const B$ = {
       gain(prev.cups.map((_, i) => i).filter(i => !used.includes(i)));
       gain(prev.dealerPicks);
       pl.hand.push('inspect'); got.push('查驗');
+      if (E.rnd() < BOSS.MUTUAL) { const c = E.pick(['cover', 'share']); pl.hand.push(c); got.push(CARDS[c].name + '（互助牌）'); }
       B$.note(B, `🃏 獲得 ${got.join('、')}`, p);
     }
     if (prev && prev.rush) { const r = E.rnd(), [, a, b] = SODA.find(([q]) => r < q); R.soda = E.int(a, b); B$.note(B, '💥 腦門沖擊：這回合候補必定有「氣泡水」。'); }
@@ -3311,7 +3358,7 @@ const B$ = {
     for (const p of B$.live(B)) { const pl = B.pl[p]; while (pl.conf > 0) { pl.conf--; if (pl.hand.length) { const c = pl.hand.splice(Math.floor(E.rnd() * pl.hand.length), 1)[0]; B$.note(B, `✋ 被沒收「${CARDS[c].name}」`, p); } } }
     B$.toDiscard(B);
   },
-  toDiscard(B) { const w = B$.live(B).filter(p => B.pl[p].hand.length > HAND_LIMIT); if (w.length) { B.phase = 'discard'; B.R.wait = w; return; } B$.toTricks(B); },
+  toDiscard(B) { const w = B$.live(B).filter(p => B.pl[p].hand.length > handCap(B.n)); if (w.length) { B.phase = 'discard'; B.R.wait = w; return; } B$.toTricks(B); },
   toTricks(B) {
     const R = B.R;
     if (R.trickDone || !R.nTricks) { R.trickDone = true; B$.toPool(B); return; }
@@ -3367,6 +3414,8 @@ const B$ = {
     if (id === 'chaosBell' && R.belled) return '這回合已經有人搖過鈴了。';
     if (['bothHands', 'contract'].includes(id) && R.need[p] > 1) return '你這回合已經要喝 2 杯了。';
     if (id === 'inspect' && B$.open(B).every(i => R.cups[i].shown)) return '酒杯都已經公開了。';
+    if (id === 'cover' && !B$.live(B).some(q => q !== p && R.cover[q] === undefined)) return '沒有可以代喝的隊友。';
+    if (id === 'share' && R.shared) return '這回合已經有人用了分攤。';
     return null;
   },
   /** 用了之後直接結束這個人的用牌（照單人版「使用後直接選杯」） */
@@ -3377,6 +3426,7 @@ const B$ = {
     const open = B$.open(B);
     if (['inspect', 'demonBlessing', 'heavenCard'].includes(id) && !open.includes(cup)) return null;
     if (id === 'inspect' && R.cups[cup].shown) return null;
+    if (id === 'cover' && (cup === p || !B.pl[cup] || !B.pl[cup].alive || R.cover[cup] !== undefined)) return null;
     B.coins -= E.cardCost(B); pl.hand.splice(idx, 1);
     const nm = i => `${i + 1} 號杯`; let msg;
     if (id === 'inspect') {
@@ -3391,6 +3441,8 @@ const B$ = {
       const c = R.cups[cup], m = E.blessMul(B$.px(B, p)); c.mul = E.cupMul(c) * m; c.bless++;
       msg = `${nm(cup)}的濃度 ×${m}，現在是 ${String(B$.cupConc(B, cup)).replace('-', '−')}`;
     } else if (id === 'immolate') { R.immolate = p; msg = '這回合桌上剩下的酒全部由我喝下！'; }
+    else if (id === 'cover') { R.cover[cup] = p; msg = `這回合${B.names[cup]}喝下的醉意由我承擔。`; }
+    else if (id === 'share') { R.shared = true; msg = '這回合全隊喝下的醉意平均分攤。'; }
     else if (id === 'headrush') { R.rush = true; msg = '下回合候補必定有「氣泡水」。'; }
     else if (id === 'contract') { R.contract[p] = true; msg = '選杯時選一杯保留到下回合，這回合不用喝。'; }
     else if (id === 'demonFluid') {
@@ -3484,6 +3536,11 @@ const B$ = {
       const up = (pl.calm && self > 0 ? Math.floor(self / 2) : self) + (E.has(B, 'hangover') ? 3 : 0) + (B.hellfire ? 1 : 0) + E.sealUp(B);
       res[p] = { picks, raw, v, halved, cut, fed, self, up, from: pl.P.cur, to: Math.max(0, pl.P.cur + up), capDown: E.has(B, 'challenger') && v <= d, dodge: pk || 0 };
     }
+    for (const [q, p] of Object.entries(R.cover)) { if (!res[q] || !res[p]) continue; res[p].up += res[q].up; res[p].covered = (res[p].covered || 0) + res[q].up; res[q].up = 0; res[q].coveredBy = p; }
+    if (R.shared) { const all = Object.values(res), tot = all.reduce((s, x) => s + x.up, 0), each = Math.ceil(tot / all.length); all.forEach(x => { x.shared = x.up; x.up = each; }); }
+    const sk = B$.skill(B); R.skillHit = [];
+    if (B.round % sk.every === 0) { R.skillHit = E.shuffle(R.order.slice()).slice(0, sk.k); R.skillHit.forEach(p => { res[p].up += sk.hit; res[p].skill = sk.hit; }); }
+    for (const p of R.order) res[p].to = Math.max(0, B.pl[p].P.cur + res[p].up);
     let dUp = d + fedAll; if (E.has(B, 'reversal')) dUp = -dUp; if (R.immolate >= 0) dUp += BURN_DEALER;
     R.settle = { res, d, fed: fedAll, dUp, dFrom: B.D.cur, dTo: Math.max(0, B.D.cur + dUp), coins: E.reward(B) * E.mult(B) };
     R.drunk = R.cups.map(c => { const x = B$.info(B, c); return { name: x.name, card: x.card, soda: B$.soda(c) }; });
@@ -3496,6 +3553,9 @@ const B$ = {
   /** 先判定終局再判生死：鎮魂曲救爆表的人（次數不夠就隨機），惡魔第一次爆表可能進終局 */
   judge(B) {
     const R = B.R, s = R.settle, out = R.out = [];
+    if (R.skillHit && R.skillHit.length) out.push(`😈 惡魔反擊：${R.skillHit.map(p => B.names[p]).join('、')} 醉意 +${BOSS.SKILL[B.n][2]}`);
+    for (const [q, p] of Object.entries(R.cover)) out.push(`🤝 ${B.names[p]} 替 ${B.names[q]} 代喝`);
+    if (R.shared) out.push('🍻 這回合全隊平均分攤醉意');
     for (const p of R.order) if (s.res[p].capDown) { const pl = B.pl[p]; if (B.hellfire && pl.capBefore !== undefined) pl.capBefore -= 10; pl.P.cap = pl.P.fin = Math.max(0, pl.P.cap - 10); out.push(`🥊 ${B.names[p]} 沒喝得比惡魔烈，上限 −10`); }
     const bust = E.shuffle(R.order.filter(p => B.pl[p].P.cur > B.pl[p].P.cap)), save = bust.slice(0, B.uses), die = bust.slice(B.uses);
     B.uses -= save.length; s.saved = save; s.died = die;
@@ -3544,7 +3604,7 @@ const B$ = {
   },
   discard(B, p, idxs) {
     const R = B.R, h = B.pl[p].hand, u = [...new Set(idxs || [])];
-    if (B.phase !== 'discard' || !R.wait.includes(p) || u.length !== h.length - HAND_LIMIT || u.some(i => !h[i])) return false;
+    if (B.phase !== 'discard' || !R.wait.includes(p) || u.length !== h.length - handCap(B.n) || u.some(i => !h[i])) return false;
     B.pl[p].hand = h.filter((_, i) => !u.includes(i)); R.wait = R.wait.filter(q => q !== p);
     if (!R.wait.length) B$.toTricks(B);
     B.step++; return true;
@@ -3555,17 +3615,17 @@ const B$ = {
     if (!R.wait.length) B$.afterTricks(B);
     B.step++; return true;
   },
-  reroll(B) { const c = E.rerollCost(B); if (B.phase !== 'pool' || c > B.coins) return false; B.coins -= c; B.R.rerolls++; B$.makePool(B); B.step++; return true; },
+  reroll() { return false; },   // 討伐戰的酒瓶候補不能更換
   changeTricks(B) { const r = E.changeTricks(Object.assign(B, { phase: 'trick' })); if (r) B.step++; return r; },
   /** 時間到：用牌自動結束（腦霧沒調整就當作不調整）、選杯隨機 */
   timeout(B) {
     const R = B.R, p = B$.turn(B);
-    if (B.phase === 'cards') { if (R.fog === p && R.fogAdj) B$.fogAdjust(B, p, 0, 0); const h = B.pl[p].hand; while (h.length > HAND_LIMIT) h.splice(Math.floor(E.rnd() * h.length), 1); B$.note(B, '⏱ 時間到，自動結束用牌', p); return B$.done(B, p); }
+    if (B.phase === 'cards') { if (R.fog === p && R.fogAdj) B$.fogAdjust(B, p, 0, 0); const h = B.pl[p].hand; while (h.length > handCap(B.n)) h.splice(Math.floor(E.rnd() * h.length), 1); B$.note(B, '⏱ 時間到，自動結束用牌', p); return B$.done(B, p); }
     if (B.phase === 'pick') { const o = E.shuffle(B$.open(B, p)), k = R.cups.findIndex(c => c.kept && c.kept.owner === p), n = R.contract[p] ? 1 : R.need[p]; const cups = k >= 0 && !R.contract[p] ? [k, ...o.filter(i => i !== k)].slice(0, n) : o.slice(0, n); B$.note(B, '⏱ 時間到，隨機選杯', p); return B$.pick(B, p, cups); }
     if (B.phase === 'fogpick') return B$.fogPick(B, R.fog, E.shuffle(B$.open(B)).slice(0, R.fogN));
     if (B.phase === 'settle') { Object.keys(R.ack).forEach(q => { R.ack[q] = true; }); return B$.next(B); }
     if (B.phase === 'requiem') { R.wait.slice().forEach(q => B$.requiemPick(B, q, [])); return true; }
-    if (B.phase === 'discard') { R.wait.slice().forEach(q => { const h = B.pl[q].hand; B$.discard(B, q, E.shuffle(h.map((_, i) => i)).slice(0, h.length - HAND_LIMIT)); }); return true; }
+    if (B.phase === 'discard') { R.wait.slice().forEach(q => { const h = B.pl[q].hand; B$.discard(B, q, E.shuffle(h.map((_, i) => i)).slice(0, h.length - handCap(B.n))); }); return true; }
     if (B.phase === 'keep') { R.wait.slice().forEach(q => B$.keep(B, q, 0)); return true; }
     if (B.phase === 'finale') { B.step++; B$.afterFinale(B); return true; }
     return false;
@@ -3600,7 +3660,7 @@ B$.view = (B, p) => {
   const cups = R.cups.map((c, i) => ({ shown: c.shown, name: c.shown ? B$.name(B, c) : '', conc: c.shown ? B$.cupConc(B, i) : null, mul: E.cupMul(c), grabbed: R.grabbed.includes(i), dealer: R.dealerPicks.includes(i), kept: c.kept ? c.kept.owner : -1, owner: owner[i] === undefined ? -1 : owner[i], card: c.shown && !c.kept ? (E.drink(B, c.d) || {}).card || null : null }));
   return {
     me: p, n: B.n, names: B.names, round: B.round, step: B.step, rev: B.rev, phase: ph, opt: B.opt, left: B.dl ? Math.max(0, B.dl - Date.now()) : 0,
-    D: { cur: B.D.cur, cap: B.D.cap, fin: B.D.fin }, coins: B.coins, uses: B.uses, lose: B$.lose(B), dn: B$.dn(B), dead: B.pl.filter(x => !x.alive).length,
+    D: { cur: B.D.cur, cap: B.D.cap, fin: B.D.fin }, coins: B.coins, uses: B.uses, lose: B$.lose(B), dn: B.R.dealerN || Math.round(B$.dn(B)), dead: B.pl.filter(x => !x.alive).length,
     flags: { finalCup: B.finalCup, hellfire: B.hellfire, seal: B.seal ? B.seal.left : 0, sealFresh: B.seal && B.seal.fresh },
     pl: B.pl.map(x => ({ cur: x.P.cur, cap: x.P.cap, alive: x.alive, calm: x.calm, hand: x.hand.length })),
     hand: pl.hand.map(id => ({ id, err: ph === 'cards' && turn === p ? B$.cardError(B, p, id) : '還沒輪到你用牌。', req: E.cardReq(B$.px(B, p), id) })),
@@ -3608,14 +3668,14 @@ B$.view = (B, p) => {
     changeCost: ph === 'trick' ? E.changeCost(B) : 0, freeChange: !!R.freeChange, rerollCost: ph === 'pool' ? E.rerollCost(B) : 0, freeRerolls: ph === 'pool' ? E.freeRerolls(B) : 0,
     pool: ph === 'pool' ? R.pool.map(id => ({ name: id === 'soda' ? '氣泡水' : E.label(B, id), conc: id === 'soda' ? (R.soda * E.mult(B)) : E.conc(B, id), card: (E.drink(B, id) || {}).card || null })) : [],
     cups, order: R.order, turn, need: R.need, contract: !!R.contract[p], puke: R.puke[p] !== undefined, fog: R.fog, fogAdj: R.fog === p && R.fogAdj, fogN: R.fogN || 0, fogFailed: R.fogFailed,
-    immolate: R.immolate, dealerN: R.dealerN, wait: R.wait || [], lock: R.lock[p] || null, msg: R.msg[p] || '',
+    immolate: R.immolate, dealerN: R.dealerN, esc: B$.esc(B), skill: B$.skill(B), alive: B.pl.map(x => x.alive), covered: Object.keys(R.cover).map(Number), wait: R.wait || [], lock: R.lock[p] || null, msg: R.msg[p] || '',
     grab: R.grab && R.grab.hint ? { clock: R.grab.clock, left: R.grabAt ? Math.max(0, R.grabAt - Date.now()) : 0 } : null,
     settle: show && R.settle ? { res: R.settle.res, d: R.settle.d, fed: R.settle.fed, dUp: R.settle.dUp, dFrom: R.settle.dFrom, dTo: R.settle.dTo, saved: R.settle.saved, died: R.settle.died, out: R.out || [], drunk: R.drunk } : null,
     dealerPicks: show ? R.dealerPicks : [], ack: R.ack, result: B.result
   };
 };
 
-/* ===== BOSS討伐戰：介面（3～8 人合作對抗電腦惡魔，每人一支手機；房主的手機當裁判） ===== */
+/* ===== BOSS討伐戰：介面（2～8 人合作對抗電腦惡魔，每人一支手機；房主的手機當裁判） ===== */
 const K_BS = 'tsr-boss-v1', BS_SALT = 'trick-shot-roulette-boss';
 const BS = {};
 const bsReset = () => { for (const k of Object.keys(BS)) delete BS[k]; Object.assign(BS, { role: null, code: '', me: '', S: null, V: null, players: [], last: {}, pend: null, aid: 0, sel: null, aim: false, picks: [], drop: [], req: [], shown: '', dl: 0 }); };
@@ -3632,7 +3692,7 @@ function bsLobby(code) {
   const s = store.get(K_BS), back = s && Date.now() - s.at < 12 * 3600e3 && (!code || code === s.code), o = store.get('tsr-boss-opt') || {};
   const sel = (id, list, v) => `<select id="${id}" class="field">${list.map(([k, t]) => `<option value="${k}" ${String(k) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
   $('duo-body').innerHTML = `<div class="duo-top"><b>👹 BOSS討伐戰</b><button onclick="duoHide()">返回</button></div>
-    <p class="duo-p">3～8 人合作對抗電腦惡魔，規則和單人PVE一樣，每人一支手機。開房間的手機當裁判，玩的時候請開著畫面。</p>
+    <p class="duo-p">2～8 人合作對抗電腦惡魔，規則和單人PVE一樣，每人一支手機。開房間的手機當裁判，玩的時候請開著畫面。</p>
     <label class="duo-p" for="duo-name">你的名字</label><input id="duo-name" class="field" maxlength="10" autocomplete="nickname" placeholder="最多 10 個字" value="${esc(duoName())}">
     ${back ? `<button class="${BTN.ghost} w-full mt-3" onclick="bsResume()">回到房間 ${esc(s.code)}</button>` : ''}
     ${code ? '' : `<div class="duo-opt"><label>用牌倒數${sel('bs-tc', [[0, '不限時'], ...[15, 30, 60, 120].map(x => [x, x + ' 秒'])], +o.card || 0)}</label><label>選杯倒數${sel('bs-tp', [[0, '不限時'], ...[5, 10, 15].map(x => [x, x + ' 秒'])], +o.pick || 0)}</label></div>
@@ -3642,14 +3702,19 @@ function bsLobby(code) {
     <details class="sec mt-3"><summary>玩法</summary>${bsRules()}</details>`;
 }
 const bsRules = () => `<ul class="list-disc pl-5 space-y-1 text-sm text-gray-200 pb-3">${[
-  '酒詭牌、酒局把戲、金幣、更換候補、惡魔搶杯、輓歌與地獄火，都和單人PVE一樣',
-  '每回合桌上擺「活著的人數＋惡魔要喝的杯數＋1」杯。大家依序用牌、再依序選杯，惡魔喝剩下的；先手每回合往下輪',
-  '金幣全隊共用。更換酒瓶候補、整組更換把戲、終局畫面的「繼續」，任何人都能按',
+  '酒詭牌、酒局把戲、金幣、惡魔搶杯、輓歌與地獄火，都和單人PVE一樣；酒瓶候補不能更換',
+  '每回合桌上擺「活著的人數 ×3＋1」杯。大家依序用牌、再依序選杯，惡魔從剩下的杯子裡隨機喝，沒人喝的倒掉；先手每回合往下輪',
+  `手牌上限依人數：2 人 7 張、3～4 人 8 張、5～6 人 9 張、7～8 人 10 張，超過時回合開始要先選牌丟棄`,
+  '金幣全隊共用。確定候補、整組更換把戲、終局畫面的「繼續」，任何人都能按',
   '查驗、罪裁之秤、祝福的結果大家都看得到；手牌只有自己看得到',
   '自焚：喝光桌上剩下的所有酒，你之後的隊友和惡魔都不用喝，惡魔醉意 +3。腦霧：這回合把戲全隊失效，由你決定惡魔喝哪杯',
-  `鎮魂曲全隊共用次數：3～4 人 1 次、5～6 人 2 次、7～8 人 3 次。有人爆表就用掉一次救他，同一回合次數不夠時系統隨機`,
-  '醉倒的人出局旁觀。3～4 人全滅才輸；5 人以上一半的人醉倒就輸。灌倒惡魔就全隊勝利',
-  `惡魔的上限和每回合喝的杯數依人數調整：${Object.keys(BOSS.DCAP).map(n => `${n} 人 ${BOSS.DCAP[n]}（喝 ${BOSS.DN[n]} 杯）`).join('、')}`
+  `鎮魂曲全隊共用次數：2～4 人 1 次、5～6 人 2 次、7～8 人 3 次。有人爆表就用掉一次救他，同一回合次數不夠時系統隨機`,
+  '醉倒的人出局旁觀。2～4 人全滅才輸；5 人以上一半的人醉倒就輸。灌倒惡魔就全隊勝利',
+  `醉意上限：玩家 75，惡魔是玩家總上限的 2.7 倍（例如 3 人 = 608）`,
+  `惡魔每回合喝的杯數：${Object.keys(BOSS.DN).map(n => `${n} 人約 ${Math.round(BOSS.DN[n] * 10) / 10} 杯`).join('、')}（小數代表有時多喝一杯）`,
+  '🔥 酒越喝越烈：前 8 回合候補常出現水；第 21 回合起烈酒越來越多',
+  '😈 惡魔反擊：每隔幾回合隨機挑人醉意上升，人越多越常發生、波及越多人',
+  '🤝 互助牌：每回合每人有機會拿到「代喝」（替一位隊友承擔這回合的醉意）或「分攤」（全隊平均分攤這回合的醉意）'
 ].map(x => `<li>${x}</li>`).join('')}</ul>`;
 function bsStart(me) {
   if (!window.crypto || !crypto.subtle) { bsReset(); return toast('這個瀏覽器不支援連線，換 Safari 或 Chrome 試試'); }
@@ -3775,7 +3840,7 @@ function bsDraw() {
   const opt = (kind, label, fn, dis) => btn(kind, label, fn, dis || BS.pend);
   const head = (t, s) => `<h2 class="duo-h">${t}</h2>${s ? `<p class="duo-p">${s}</p>` : ''}`;
   const f = V.flags, dr = Math.min(100, V.D.cur / V.D.cap * 100);
-  const demon = `<div class="bs-demon"><div><b>👹 惡魔</b><span><strong>${V.D.cur}</strong> / ${V.D.cap}</span></div><i><u style="width:${dr}%"></u></i><small>${[f.finalCup ? `👑 最後億杯 ${f.finalCup}` : '', f.hellfire ? `🌋 地獄火 ${f.hellfire}` : '', f.seal ? `🧪 體液 ${f.sealFresh ? '下回合起' : f.seal}` : '', `每回合喝 ${V.dealerN || V.dn} 杯`].filter(Boolean).join('｜')}</small><div class="bs-team">🪙 ${V.coins}　🎻 鎮魂曲 ${V.uses} 次　💀 ${V.dead}/${V.lose}</div></div>`;
+  const demon = `<div class="bs-demon"><div><b>👹 惡魔</b><span><strong>${V.D.cur}</strong> / ${V.D.cap}</span></div><i><u style="width:${dr}%"></u></i><small>${[f.finalCup ? `👑 最後億杯 ${f.finalCup}` : '', f.hellfire ? `🌋 地獄火 ${f.hellfire}` : '', f.seal ? `🧪 體液 ${f.sealFresh ? '下回合起' : f.seal}` : '', `每回合喝 ${V.dealerN || V.dn} 杯`].filter(Boolean).join('｜')}</small><small>🔥 酒勁：${V.esc.name}${V.esc.water ? '（常出現水）' : V.esc.strong ? `（烈酒 +${Math.round(V.esc.strong * 100)}%）` : ''}｜😈 反擊：${V.skill.left === V.skill.every ? '這回合' : `${V.skill.left} 回合後`}，${V.skill.k} 人醉意 +${V.skill.hit}</small><div class="bs-team">🪙 ${V.coins}　🎻 鎮魂曲 ${V.uses} 次　💀 ${V.dead}/${V.lose}</div></div>`;
   const chip = q => { const x = V.pl[q], r = Math.min(100, x.cur / x.cap * 100), tags = [q === me ? '你' : '', q === V.order[0] && x.alive ? '先手' : '', V.turn === q ? '輪到' : '', !x.alive ? '出局' : '', x.calm ? `🎻${x.calm}` : '', V.wait.includes(q) ? '處理中' : '', V.on && !V.on[q] ? '離線' : ''].filter(Boolean).join('｜');
     return `<div class="pt-chip ${q === me ? 'me' : ''} ${V.turn === q ? 'now' : ''} ${x.alive ? '' : 'out'}"><div><b>${esc(V.names[q])}</b><span><strong>${x.cur}</strong>/${x.cap}</span></div><i><u style="width:${r}%"></u></i><small>${tags || `手牌 ${x.hand}`}</small></div>`; };
   const notes = V.notes.length ? `<ul class="notes">${V.notes.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '';
@@ -3791,16 +3856,17 @@ function bsDraw() {
   else if (V.phase === 'finale') body = head('終局！', '') + V.finales.map(k => `<p class="bs-finale">${FINALES[k].icon} ${FINALES[k].name}</p>`).join('') + notes + `<div class="actions">${opt('main', '繼續', "bsAct({k:'finale'})")}</div>`;
   else if (V.phase === 'requiem') body = V.wait.includes(me) ? head('🎻 鎮魂曲救了你', `再選最多 ${REQUIEM_HAND} 張不同的酒詭牌加進手牌。`) + `<div class="bs-pickcards">${CARD_ORDER.map(c => `<button class="${BS.req.includes(c) ? 'on' : ''}" onclick="bsReq('${c}')">${CARDS[c].icon}<span>${CARDS[c].name}</span></button>`).join('')}</div><div class="actions">${opt('main', `確定（${BS.req.length}/${REQUIEM_HAND}）`, "bsAct({k:'requiem',cards:BS.req.slice()})")}</div>` + notes
     : head('等鎮魂曲救回來的人選牌…', V.wait.map(nm).join('、')) + notes + skip('不等了，直接繼續');
-  else if (V.phase === 'discard') { const over = V.hand.length - HAND_LIMIT; body = V.wait.includes(me) ? head(`丟棄 ${over} 張手牌`, `手牌最多 ${HAND_LIMIT} 張，在下方點選要丟的牌。`) + notes + `<div class="actions">${opt('lime', `丟棄（已選 ${BS.drop.length} / ${over}）`, "bsAct({k:'discard',idxs:BS.drop.slice()})", BS.drop.length !== over)}</div>` : head('等隊友丟棄手牌…', V.wait.map(nm).join('、')) + notes + skip('不等了，隨機丟棄'); }
+  else if (V.phase === 'discard') { const over = V.hand.length - handCap(V.n); body = V.wait.includes(me) ? head(`丟棄 ${over} 張手牌`, `手牌最多 ${handCap(V.n)} 張，在下方點選要丟的牌。`) + notes + `<div class="actions">${opt('lime', `丟棄（已選 ${BS.drop.length} / ${over}）`, "bsAct({k:'discard',idxs:BS.drop.slice()})", BS.drop.length !== over)}</div>` : head('等隊友丟棄手牌…', V.wait.map(nm).join('、')) + notes + skip('不等了，隨機丟棄'); }
   else if (V.phase === 'keep') body = V.wait.includes(me) ? head('🎲 放蕩不羈', '在下方點一張要保留的牌，其餘重新洗牌。') + notes : head('等隊友選要保留的牌…', V.wait.map(nm).join('、')) + notes + skip('不等了，保留第一張');
   else if (V.phase === 'trick') body = head('😈 酒局把戲', '任何人都可以按。') + tricks(V.offered, '') + notes + `<div class="actions">${opt('ghost', V.freeChange ? '整組更換（免費）' : `整組更換（🪙 ${V.changeCost}）`, "bsAct({k:'change'})", !V.freeChange && V.changeCost > V.coins)}${opt('main', '接受', "bsAct({k:'accept'})")}</div>`;
   else if (V.phase === 'pool') body = head('酒瓶候補', `任何人都可以按。確定後會打亂倒成 ${V.pool.length} 杯。`) + (V.tricks.length ? tricks(V.tricks, '') : '') + `<div class="duo-list">${V.pool.map(d => `<span>${d.card ? CARDS[d.card].icon : d.name === '水' ? '💧' : '🫧'} ${esc(d.name)} <b>${String(d.conc).replace('-', '−')}</b></span>`).join('')}</div>` + notes
-    + `<div class="actions">${opt('ghost', V.freeRerolls ? `更換（免費 ${V.freeRerolls} 次）` : `更換（🪙 ${V.rerollCost}）`, "bsAct({k:'reroll'})", V.rerollCost > V.coins)}${opt('main', '確定候補', "bsAct({k:'pool'})")}</div>`;
+    + `<div class="actions">${opt('main', '確定候補', "bsAct({k:'pool'})")}</div>`;
   else if (V.phase === 'cards') {
     const s = BS.sel !== null && V.hand[BS.sel];
     body = (V.tricks.length ? tricks(V.tricks, '') : V.cancelled ? '<p class="duo-p">🌫️ 這回合的把戲被腦霧擋掉了。</p>' : '') + grab
-      + (mine ? head(BS.aim ? `「${CARDS[s.id].name}」要用在哪一杯？` : '輪到你用牌', BS.aim ? '' : '點下面的手牌使用，好了就按「用完了」。') : head(`${who}正在用牌…`, '')) + ord
-      + cups((c, i) => BS.aim && !c.grabbed && c.owner < 0 && (c.kept < 0 || c.kept === me) && !(s.id === 'inspect' && c.shown) ? 'bsCup' : '') + notes
+      + (mine ? head(BS.aim === 'who' ? '🤝 要替誰代喝？' : BS.aim ? `「${CARDS[s.id].name}」要用在哪一杯？` : '輪到你用牌', BS.aim ? '' : '點下面的手牌使用，好了就按「用完了」。') : head(`${who}正在用牌…`, '')) + ord
+      + cups((c, i) => BS.aim && BS.aim !== 'who' && !c.grabbed && c.owner < 0 && (c.kept < 0 || c.kept === me) && !(s.id === 'inspect' && c.shown) ? 'bsCup' : '') + notes
+      + (mine && BS.aim === 'who' ? `<div class="actions">${V.names.map((nm, q) => q !== me && V.alive[q] && !V.covered.includes(q) ? opt('main', esc(nm), `bsAct({k:'use',i:${BS.sel},cup:${q}})`) : '').join('')}</div>` : '')
       + (mine ? `<div class="actions">${BS.aim ? opt('ghost', '返回', 'bsSel(null)') : s ? '' : opt('lime', '用完了', "bsAct({k:'done'})", V.fogAdj)}</div>` : bsSkipOff(host, V));
     if (mine && s && !BS.aim) body += `<div class="duo-card"><b>${CARDS[s.id].icon} ${CARDS[s.id].name}</b><p>${CARDS[s.id].desc}</p><p class="duo-p">需要醉意 ${s.req}</p>${s.err ? `<p style="color:#ff6b81">${s.err}</p>` : ''}<div class="actions">${opt('ghost', '返回', 'bsSel(null)')}${opt('main', '使用', 'bsUse()', !!s.err)}</div></div>`;
   } else if (V.phase === 'pick') {
@@ -3820,19 +3886,19 @@ function bsDraw() {
         + `<div class="actions">${V.ack[me] !== false ? `<p class="duo-p text-center w-full">等其他 ${waitN} 人…</p>` : opt('lime', '繼續', "bsAct({k:'ack'})")}</div>` + (waitN ? skip('不等了，下一回合') : ''); }
   }
   const pickMode = alive && ((V.phase === 'discard' && V.wait.includes(me)) || (V.phase === 'keep' && V.wait.includes(me)));
-  const hand = V.phase === 'over' || !alive ? '' : `<div class="duo-hand"><div>你的手牌 ${V.hand.length}/${HAND_LIMIT}${V.lock ? `　🔒 只能用${CARDS[V.lock].name}` : ''}</div><div class="hand-row">${V.hand.map((x, i) => `<button class="hand-card ${BS.sel === i || BS.drop.includes(i) ? 'hand-on' : ''}" style="${x.err && !pickMode && mine ? 'opacity:.5' : ''}" onclick="bsSel(${i})"><span>${CARDS[x.id].icon}</span><span class="nm">${CARDS[x.id].name}</span></button>`).join('') || '<p class="duo-p">沒有手牌</p>'}</div></div>`;
+  const hand = V.phase === 'over' || !alive ? '' : `<div class="duo-hand"><div>你的手牌 ${V.hand.length}/${handCap(V.n)}${V.lock ? `　🔒 只能用${CARDS[V.lock].name}` : ''}</div><div class="hand-row">${V.hand.map((x, i) => `<button class="hand-card ${BS.sel === i || BS.drop.includes(i) ? 'hand-on' : ''}" style="${x.err && !pickMode && mine ? 'opacity:.5' : ''}" onclick="bsSel(${i})"><span>${CARDS[x.id].icon}</span><span class="nm">${CARDS[x.id].name}</span></button>`).join('') || '<p class="duo-p">沒有手牌</p>'}</div></div>`;
   B.innerHTML = top + demon + `<div class="pt-board">${V.names.map((_, q) => chip(q)).join('')}</div><div class="duo-main">${body}${BS.pend ? '<p class="duo-p text-center">傳送中…</p>' : ''}</div>` + hand + `<div class="duo-emo">${['🍻', '😂', '😱', '👏', '😈', '❤️'].map(e => `<button onclick="bsEmoji('${e}')" aria-label="傳送 ${e}">${e}</button>`).join('')}</div>`;
   bsConn(); bsClock();
 }
 const bsSkipOff = (host, V) => host && V.turn >= 0 && V.turn !== V.me && V.on && !V.on[V.turn] && Date.now() - (BS.S.phAt || 0) > 12000 ? `<div class="actions">${btn('ghost', `${esc(V.names[V.turn])}離線了，跳過他`, "bsAct({k:'skip'})")}</div>` : '';
 function bsSel(i) {
   const V = BS.V; FX.tap(); if (i === null) { BS.sel = null; BS.aim = false; return bsDraw(); }
-  if (V.phase === 'discard' && V.wait.includes(V.me)) { const k = BS.drop.indexOf(i); if (k >= 0) BS.drop.splice(k, 1); else if (BS.drop.length < V.hand.length - HAND_LIMIT) BS.drop.push(i); return bsDraw(); }
+  if (V.phase === 'discard' && V.wait.includes(V.me)) { const k = BS.drop.indexOf(i); if (k >= 0) BS.drop.splice(k, 1); else if (BS.drop.length < V.hand.length - handCap(V.n)) BS.drop.push(i); return bsDraw(); }
   if (V.phase === 'keep' && V.wait.includes(V.me)) return bsAct({ k: 'keep', i });
   if (!(V.phase === 'cards' && V.turn === V.me)) return toast(`${CARDS[V.hand[i].id].name}：${CARDS[V.hand[i].id].desc}`);
   BS.aim = false; BS.sel = i === BS.sel ? null : i; bsDraw();
 }
-function bsUse() { const s = BS.V.hand[BS.sel]; if (!s || s.err) return; if (['inspect', 'demonBlessing', 'heavenCard'].includes(s.id)) { BS.aim = true; return bsDraw(); } bsAct({ k: 'use', i: BS.sel }); }
+function bsUse() { const s = BS.V.hand[BS.sel]; if (!s || s.err) return; if (['inspect', 'demonBlessing', 'heavenCard'].includes(s.id)) { BS.aim = true; return bsDraw(); } if (s.id === 'cover') { BS.aim = 'who'; return bsDraw(); } bsAct({ k: 'use', i: BS.sel }); }
 function bsCup(cup) { const i = BS.sel; if (BS.V.hand[i].id === 'heavenCard') return bsDial(i, cup); bsAct({ k: 'use', i, cup }); }
 function bsPick(i) { const V = BS.V, n = V.phase === 'fogpick' ? V.fogN : V.contract ? 1 : V.need[V.me], k = BS.picks.indexOf(i); if (k >= 0) BS.picks.splice(k, 1); else { if (BS.picks.length >= n) BS.picks.shift(); BS.picks.push(i); } FX.tap(); bsDraw(); }
 function bsReq(c) { const k = BS.req.indexOf(c); if (k >= 0) BS.req.splice(k, 1); else if (BS.req.length < REQUIEM_HAND) BS.req.push(c); FX.tap(); bsDraw(); }
@@ -3889,6 +3955,569 @@ window.addEventListener('online', () => BS.role && DuoNet.wake());
 function bsHash() { const m = location.hash.match(/^#boss=([A-Za-z0-9]{6})$/); if (!m) return false; if (BS.role) return true; const s = store.get(K_BS), c = m[1].toUpperCase(); openBoss(c); if (bsLive() && s && s.code === c) bsResume(); return true; }
 window.addEventListener('hashchange', bsHash);
 if (!bsHash() && bsLive() && store.get(K_BS)) { openBoss(); bsResume(); }
+/* ===== PVE討伐：每人用自己的手機玩一桌單人PVE，惡魔醉意全隊共用；房主的手機負責每回合的團隊結算 ===== */
+const RAID = {
+  MIN: 2, MAX: 8,
+  K: { 2: 1.06, 3: 1.123, 4: 1.219, 5: 1.365, 6: 1.469, 7: 1.637, 8: 1.778 },   // 惡魔上限 = K × 人數 × 200（隊伍大腦模擬：會湊連攜技、用新牌）
+  CALL: { 2: 4, 3: 4, 4: 3, 5: 3, 6: 3, 7: 2, 8: 2 },   // 惡魔點名：每幾回合一次（狂暴每升一階提早一回合）
+  PCAP: { 2: 81, 3: 76, 4: 75, 5: 75, 6: 75, 7: 76, 8: 81 },   // 玩家醉意上限
+  TGT: { 2: 45, 3: 50, 4: 55, 5: 60, 6: 65, 7: 70, 8: 75 },   // 目標平均回合數：狂暴與酒勁的時間點跟著它走
+  HIT: { 2: 7, 3: 7.5, 4: 6.5, 5: 3, 6: 2.5, 7: 2, 8: 1.5 }, GHOST: 3, DECAY: 0.8,   // 點名醉意、亡魂詛咒、仇恨值每回合保留比例
+  NO_TRICKS: ['whisper', 'finalCup'],   // 會動到惡魔醉意的把戲，各桌不出現
+  // 醉意需求：全部改成「玩家醉意上限的幾成」，各人數難度一致；連攜技要用的牌門檻放低一些，比較湊得出來
+  REQ: { inspect: 0.01, bothHands: 0.03, demonBlessing: 0, chaosBell: 0.12, contract: 0.12, heavenCard: 0.2, headrush: 0.3, eightHell: 0.4, chalk: 0.55, immolate: 0.5, veto: 0.65, demonFluid: 0.6, pukeKiss: 0.7, brainFog: 0.7 }
+};
+/* PVE討伐限定的酒詭牌（只會出現在討伐的桌上） */
+CARDS.eightHell = { name: '八獄跳', icon: '🌸', conc: 5, req: 0, drink: '出羽櫻', desc: '這回合惡魔醉意總共上升 8 次：第一次是結算時惡魔喝下的量，後面 7 次各有 10% 失敗，每成功一次，下一次少「第一次的 10%」。使用後直接選杯。' };
+CARDS.chalk = { name: '白堊', icon: '🤍', conc: 1, req: 50, drink: '蜂蜜酒', desc: '對自己用：下回合起兩回合，結算醉意上升 −3。對隊友用：他下回合結算醉意上升 −2。可以減到負值（醉意下降）。不論對誰用，你下回合都會獲得「嘲諷」（惡魔點名改點你）。使用後直接選杯。' };
+CARDS.veto = { name: '否決', icon: '✋', conc: 9, req: 60, drink: '高粱酒', desc: '下回合起獲得「這回合結算醉意上升量 ×3」的護盾，持續 3 回合。1 點護盾擋 1 點醉意上升，每人最多 50。使用後直接選杯。' };
+const RD_CARDS = ['eightHell', 'chalk', 'veto'];
+const rdAddDrinks = g => { for (const c of RD_CARDS) if (!g.drinks.some(d => d.card === c)) g.drinks.push({ id: 'rd_' + c, name: CARDS[c].drink, conc: CARDS[c].conc, card: c }); };
+const SHIELD_MAX = 50;
+const K_RD = 'tsr-raid-v1', K_RDG = 'tsr-raid-game', RD_SALT = 'trick-shot-roulette-raid';
+const RD = {};
+const rdReset = () => { for (const k of Object.keys(RD)) delete RD[k]; Object.assign(RD, { role: null, code: '', me: '', T: null, players: [], last: {}, rep: 0, fate: 0, ghostAt: 0, peeked: {}, applied: 0, did: {}, selfAdj: 0, uid: 0, outbox: [] }); };
+rdReset();
+const rdSeat = id => RD.players.findIndex(x => x.id === id);
+const rdMe = () => RD.T ? RD.T.ids.indexOf(RD.me) : -1;
+const rdOn = id => id === RD.me || Date.now() - (RD.last[id] || 0) < 9000;
+const rdBusy = () => { let x = false; try { x = !!(DU.role || PT.role || BS.role); } catch (e) { /* 還沒載入 */ } return x; };
+function rdSave() { if (RD.role) store.set(K_RD, { role: RD.role, code: RD.code, me: RD.me, players: RD.players, T: RD.T, rep: RD.rep, fate: RD.fate, at: Date.now() }); }
+
+/* ---------- 各桌的規則調整 ---------- */
+(() => {
+  const roll = E.rollTrick, fin = E.dealerFinale;
+  E.rollTrick = (g, o, loose) => { let t = roll(g, o, loose); for (let k = 0; g.coop && RAID.NO_TRICKS.includes(t) && k < 30; k++) t = roll(g, o, loose); return t; };
+  E.dealerFinale = g => g.coop ? (g.coopFinale || null) : fin(g);   // 惡魔的終局由房主統一決定
+  const req = E.cardReq; E.cardReq = (g, id) => g.coop && id in RAID.REQ ? Math.round(RAID.REQ[id] * g.P.cap) : req(g, id);
+})();
+
+/* ---------- 大廳 ---------- */
+function openRaid(code) {
+  if (rdBusy()) return toast('你還在其他連線房間裡，先離開再開 PVE討伐');
+  if (RD.role && RD.T && G && G.coop) return;
+  $('duo').classList.remove('hidden'); document.body.style.overflow = 'hidden'; if (RD.role) rdDraw(); else rdLobby(code || '');
+}
+function rdLobby(code) {
+  const s = store.get(K_RD), back = s && Date.now() - s.at < 12 * 3600e3 && (!code || code === s.code);
+  $('duo-body').innerHTML = `<div class="duo-top"><b>🛡️ PVE討伐</b><button onclick="duoHide()">返回</button></div>
+    <p class="duo-p">2～8 人，每人用自己的手機和自己的酒玩一桌單人PVE，一起把同一隻惡魔灌倒。開房間的手機負責團隊結算，玩的時候請開著畫面。</p>
+    <label class="duo-p" for="duo-name">你的名字</label><input id="duo-name" class="field" maxlength="10" autocomplete="nickname" placeholder="最多 10 個字" value="${esc(duoName())}">
+    ${back ? `<button class="${BTN.ghost} w-full mt-3" onclick="rdResume()">回到房間 ${esc(s.code)}</button>` : ''}
+    ${code ? '' : `<button class="${BTN.main} w-full mt-3" onclick="rdHost()">開新房間</button><div class="duo-or">或輸入房號</div>`}
+    <div class="flex gap-2 ${code ? 'mt-3' : ''}"><input id="duo-code" class="field text-center" style="margin:0;letter-spacing:4px;font-weight:900;text-transform:uppercase" maxlength="6" autocapitalize="characters" autocomplete="off" aria-label="房號" placeholder="房號" value="${esc(code)}"><button class="${BTN.lime}" style="white-space:nowrap" onclick="rdJoin()">加入</button></div>
+    <div class="duo-prep mt-3"><b>各自準備</b><br>照首頁「酒單設定」準備自己的酒，每杯約 10 ml，也可以全部用無酒精飲料。<br>未滿18歲請勿飲酒🔞喝酒不開車，開車不喝酒⚠️<br>請理性飲酒，飲酒應適量，勿勸酒、勿拼酒、勿勉強自己或他人喝酒。</div>
+    <details class="sec mt-3"><summary>玩法</summary>${rdRules()}</details>`;
+}
+const rdRules = () => `<ul class="list-disc pl-5 space-y-1 text-sm text-gray-200 pb-3">${[
+  '每個人各玩一桌單人PVE（自己的酒單、手牌、金幣、終局），規則完全一樣',
+  '惡魔只有一隻：大家灌進去的醉意加在同一條血量上，灌倒就全隊勝利',
+  '每回合大家都喝完後一起結算，先做完的人要等隊友',
+  `惡魔醉意上限依人數：${Object.keys(RAID.K).map(n => `${n} 人 ${rdCap(+n)}`).join('、')}`,
+  '🔥 仇恨值：灌惡魔越多，仇恨值越高；每回合會慢慢消退',
+  `🎯 惡魔點名：每隔幾回合，惡魔在回合開始時公開點名仇恨值最高的人（有嘲諷的人優先），這回合結算時他的醉意上升（依人數 ${Object.keys(RAID.HIT).map(n => `${n} 人 ${RAID.HIT[n]}`).join('、')}，狂暴時加重）`,
+  `玩家醉意上限依人數：${Object.keys(RAID.PCAP).map(n => `${n} 人 ${RAID.PCAP[n]}`).join('、')}`,
+  '🍶 酒越喝越烈：前段候補常換成水，後段烈酒越來越多',
+  '😡 惡魔狂暴：拖越久越兇。到一定回合進一階（點名提早一回合、傷害 ×1.5，之後每 10 回合再 +0.25）；再晚進二階（點名再提早、傷害 ×2，之後每 5 回合再 +0.25，各桌把戲 +1）',
+  `👻 亡魂：醉倒的人每回合可以「詛咒惡魔」（惡魔醉意 +${RAID.GHOST}）或「替隊友查驗」（隨機公開他桌上一杯）`,
+  '2～4 人全員醉倒才輸；5 人以上一半的人醉倒就輸',
+  '💫 同歸於盡（惡魔和隊伍同一回合倒下）不算結束：倒下的人以一半醉意復活，惡魔以 75% 醉意復活並進入二階狂暴',
+  '討伐限定酒詭牌：🌸 八獄跳（出羽櫻）、🤍 白堊（蜂蜜酒，醉意 50）、✋ 否決（醉意 60）；護盾 1 點擋 1 點醉意上升，每人最多 50',
+  '「惡魔的呢喃」和「最後億杯」不會出現；惡魔的輓歌全隊共用一次'
+].map(x => `<li>${x}</li>`).join('')}</ul>`;
+const rdCap = n => Math.round(RAID.K[n] * n * BASE_CAP.D);
+/** 狂暴看回合數：一階從目標回合的 60% 起、二階從 95% 起；一階每 10 回合、二階每 5 回合再加重 */
+function rdRage(n, r, from) {
+  const T = RAID.TGT[n], A = Math.round(T * 0.6), B = from ? Math.min(from, Math.round(T * 0.95)) : Math.round(T * 0.95);
+  if (r >= B) return { stage: 2, mult: 2 + 0.25 * Math.floor((r - B) / 5), every: Math.max(2, RAID.CALL[n] - 2), next: 0 };
+  if (r >= A) return { stage: 1, mult: 1.5 + 0.25 * Math.floor((r - A) / 10), every: Math.max(2, RAID.CALL[n] - 1), next: B };
+  return { stage: 0, mult: 1, every: RAID.CALL[n], next: A };
+}
+/** 酒越喝越烈：前段候補常換成水，後段烈酒越來越多 */
+const rdEsc = n => ({ warm: Math.round(RAID.TGT[n] * 0.35), water: 0.35, hot: Math.round(RAID.TGT[n] * 0.8), step: 0.02, max: 0.5 });
+function rdStart(me) {
+  if (!window.crypto || !crypto.subtle) { rdReset(); return toast('這個瀏覽器不支援連線，換 Safari 或 Chrome 試試'); }
+  RD.me = me; DuoNet.open(RD.code, me, rdMsg, RD_SALT); rdSave();
+  clearInterval(RD.timer); RD.timer = setInterval(rdTick, 2000); rdDraw();
+}
+function rdHost() {
+  const n = duoGetName(); if (!n) return;
+  if (!rdDrinksOk()) return;
+  rdReset(); RD.role = 'host'; const r = crypto.getRandomValues(new Uint8Array(6)); RD.code = [...r].map(x => DUO_ABC[x % DUO_ABC.length]).join('');
+  const me = duoId(); RD.players = [{ id: me, name: n }]; rdStart(me);
+}
+function rdJoin() {
+  const n = duoGetName(), c = $('duo-code').value.trim().toUpperCase(); if (!n) return; if (c.length !== 6) return toast('房號是 6 個字');
+  if (!rdDrinksOk()) return;
+  const s = store.get(K_RD); rdReset(); RD.role = 'guest'; RD.code = c;
+  rdStart(s && s.code === c && s.role === 'guest' ? s.me : duoId());
+}
+function rdDrinksOk() {
+  if (drinks.some(d => !d.name.trim())) { toast('酒單裡每一款酒都要有名稱，先到首頁「酒單設定」改好'); return false; }
+  return true;
+}
+function rdResume() {
+  const s = store.get(K_RD); if (!s) return rdLobby('');
+  rdReset(); Object.assign(RD, { role: s.role, code: s.code, players: s.players || [], T: s.T, rep: s.rep || 0, fate: s.fate || 0 });
+  const g = store.get(K_RDG); if (g && RD.T && g.gid === RD.T.gid) { G = g; G.drinks = fillDrinks(G.drinks); rdAddDrinks(G); U = freshUI(); }
+  rdStart(s.me); if (G && G.coop) { duoHide(); render(true); }
+}
+function rdLeave() {
+  ask('離開 PVE討伐？', RD.role === 'host' ? '你是房主，離開後大家會停在原地。之後可以用「回到房間」繼續。' : '之後可以用「回到房間」繼續。', '離開', () => {
+    rdSave(); DuoNet.send({ t: 'bye' }); clearInterval(RD.timer); setTimeout(() => { if (!RD.role) DuoNet.close(); }, 300);
+    rdReset(); if (G && G.coop) { G = null; U = freshUI(); render(true); } rdOverlay(); duoHide();
+  });
+}
+async function rdShare() {
+  const url = location.href.split('#')[0] + '#raid=' + RD.code, text = `一起來「酒詭對飲」PVE討伐打惡魔！房號 ${RD.code}`;
+  if (navigator.share) { try { await navigator.share({ title: '酒詭對飲', text, url }); } catch (e) { /* 取消 */ } return; }
+  try { await navigator.clipboard.writeText(text + '\n' + url); toast('邀請連結已複製', '#b8ff00'); } catch (e) { toast('複製失敗，請直接告訴朋友房號'); }
+}
+function rdHash() { const m = location.hash.match(/^#raid=([A-Za-z0-9]{6})$/); if (!m) return false; if (RD.role) return true; openRaid(m[1].toUpperCase()); return true; }
+window.addEventListener('hashchange', rdHash);
+
+/* ---------- 連線 ---------- */
+function rdTick() {
+  if (!RD.role) return;
+  if (document.visibilityState === 'visible') DuoNet.wake();
+  if (RD.role === 'host') { if (!RD.T) rdLobbySend(); else rdBroadcast(); }
+  else DuoNet.send({ t: 'join', name: duoName(), rev: RD.T ? RD.T.rev : -1 });
+  rdReport(); if (RD.role !== 'host') RD.outbox.forEach(m => DuoNet.send(m));
+  if ((RD.beat = (RD.beat || 0) + 1) % 8 === 0) DuoNet.beat();
+  rdBar();
+}
+function rdLobbySend() { DuoNet.send({ t: 'lobby', names: RD.players.map(x => x.name), on: RD.players.map(x => rdOn(x.id)) }); }
+let rdSendT = 0;
+function rdBroadcast() { if (rdSendT) return; rdSendT = setTimeout(() => { rdSendT = 0; if (RD.T) DuoNet.send({ t: 'team', T: RD.T }); }, 50); }
+function rdMsg(m) {
+  if (!RD.role) return;
+  if (m.t === 'net') return;
+  RD.last[m.f] = Date.now();
+  if (RD.role === 'host') {
+    const q = rdSeat(m.f);
+    if (m.t === 'join') {
+      if (q < 0) {
+        if (RD.T || RD.players.length >= RAID.MAX) return DuoNet.send({ t: 'full', to: m.f, why: RD.T ? '已經開始了' : `已經滿 ${RAID.MAX} 人` });
+        RD.players.push({ id: m.f, name: String(m.name || '朋友').slice(0, 10) }); FX.card(); rdSave(); rdLobbySend(); return rdDraw();
+      }
+      if (!RD.T) { const nm = String(m.name || '朋友').slice(0, 10); if (nm !== RD.players[q].name) { RD.players[q].name = nm; rdLobbySend(); } return; }
+      if (m.rev !== RD.T.rev) rdBroadcast();
+      return;
+    }
+    if (m.t === 'bye' && !RD.T && q > 0) { RD.players.splice(q, 1); rdSave(); rdLobbySend(); return rdDraw(); }
+    if (RD.T && q >= 0) rdHostMsg(q, m);
+    return;
+  }
+  if (m.t === 'full' && m.to === RD.me && !RD.T) { RD.full = m.why; return rdDraw(); }
+  if (m.t === 'lobby' && !RD.T) { RD.lobby = m; return rdDraw(); }
+  if (m.t === 'team') rdTeam(m.T);
+  if (m.t === 'bye' && RD.T) toast('有人離開了房間');
+}
+
+/* ---------- 房主：團隊結算 ---------- */
+function rdBegin() {
+  if (RD.players.length < RAID.MIN) return toast(`至少要 ${RAID.MIN} 個人`);
+  const n = RD.players.length, cap = rdCap(n);
+  RD.T = {
+    gid: duoId(), rev: 1, n, ids: RD.players.map(x => x.id), names: RD.players.map(x => x.name), round: 1,
+    D: { cur: 0, cap, fin: cap }, hg: { done: {}, busted: false },
+    pl: RD.players.map(() => ({ alive: true, sh: [], cur: 0, cap: RAID.PCAP[n], aggro: 0, rep: 0, fate: 0, ghost: 0 })), rageNext: rdRage(n, 1).next,
+    rep: {}, res: null, call: null, rage: 0, peeks: [], ghosts: {}, result: null, log: [],
+    use: {}, seen: {}, cb: {}, buff: [], taunt: {}, vetoPend: {}, vetoGain: {}, stanceAt: -99, lr: null, vote: null, miasma: null, miasmaLeft: 0, noTricks: null, handPlus: 0, shout: []
+  };
+  FX.trick(); rdHostChanged();
+}
+function rdHostChanged() { RD.T.rev++; rdSave(); rdBroadcast(); rdTeam(RD.T, true); }
+function rdHostMsg(q, m) {
+  const T = RD.T, p = T.pl[q];
+  if (m.t === 'rep' && m.round === T.round && !T.res && p.alive && p.rep !== T.round) {
+    p.rep = T.round; p.cur = m.cur; p.cap = m.cap; T.rep[q] = { eight: m.eight || 0, dUp: m.dUp, pTo: m.pTo, rise: Math.max(0, m.pTo - m.cur), water: m.water || 0, spirit: m.spirit || 0, bell: !!m.bell, fluid: m.fluid || 0 };
+    rdTryResolve(); return rdHostChanged();
+  }
+  if (m.t === 'fate' && T.res && m.round === T.res.round && p.fate !== m.round) {
+    p.fate = m.round; p.cur = m.cur; p.cap = m.cap; if (!m.alive && p.alive) { p.alive = false; T.log.push(`💀 ${T.names[q]} 醉倒了，變成亡魂`); }
+    rdTryNext(); return rdHostChanged();
+  }
+  if (m.t === 'use' && m.round === T.round && !T.res && p.alive) { if (T.seen[m.uid]) return; T.seen[m.uid] = 1; rdComboUse(q, m); return rdHostChanged(); }
+  if (m.t === 'vote' && T.vote && T.vote.round === T.round && p.alive && !T.vote.yes.includes(q) && !T.vote.no.includes(q)) { (m.yes ? T.vote.yes : T.vote.no).push(q); rdVoteCheck(); return rdHostChanged(); }
+  if (m.t === 'miasma' && T.miasma === 'ready' && p.alive && !T.res) { T.miasma = 'active'; T.miasmaLeft = 5; rdShout(`🌫️ ${T.names[q]} 放出瘴氣：接下來 5 回合，各桌把戲 −1`); return rdHostChanged(); }
+  if (m.t === 'ghost' && m.round === T.round && !p.alive && p.ghost !== T.round && !T.res) {
+    p.ghost = T.round;
+    if (m.act === 'curse') T.ghosts[q] = RAID.GHOST;
+    else if (m.act === 'peek' && T.pl[m.to] && T.pl[m.to].alive) T.peeks.push({ round: T.round, to: m.to, from: q, id: duoId() });
+    return rdHostChanged();
+  }
+}
+/** 活著的人都回報這回合喝了什麼之後，一次算出惡魔的醉意與每個人的加減 */
+function rdTryResolve() {
+  const T = RD.T, live = T.pl.map((p, q) => q).filter(q => T.pl[q].alive);
+  if (T.res || live.some(q => T.pl[q].rep !== T.round)) return;
+  const D = T.D, adj = {}, notes = [];
+  let total = 0;
+  for (const q of live) { const d = T.rep[q].dUp; total += d; T.pl[q].aggro = Math.round((T.pl[q].aggro * RAID.DECAY + Math.max(0, d)) * 10) / 10; }
+  total = rdComboResolve(total, adj, notes, live);
+  const curse = Object.values(T.ghosts).reduce((s, x) => s + x, 0);
+  if (curse) notes.push(`👻 亡魂詛咒：惡魔醉意 +${curse}`);
+  total += curse;
+  if (T.call && T.call.round === T.round && T.pl[T.call.target].alive) { adj[T.call.target] = T.call.hit; notes.push(`🎯 惡魔點名攻擊 ${T.names[T.call.target]}：醉意 +${T.call.hit}`); }
+  const ei = live.filter(q => T.rep[q].eight); if (ei.length) notes.push(`🌸 八獄跳：${ei.map(q => `${T.names[q]} +${T.rep[q].eight}`).join('、')}`);
+  rdGuard(live, adj, notes);
+  const before = D.cur; D.cur = Math.max(0, D.cur + total);
+  const hg = { D, done: T.hg.done, busted: T.hg.busted, hellfire: 0, finalCup: 0 };
+  const f = rdDealerFinale(hg);
+  T.hg.busted = hg.busted;
+  if (f === 'lament') { T.hg.done.lament = true; const b = D.cur; D.cur = Math.max(0, D.cap - LAMENT_DROP); notes.push(`🕯️ 惡魔觸發輓歌：醉意 ${b} → ${D.cur}`); }
+  const dead = !f && D.cur > D.cap;
+  T.res = { round: T.round, adj, f, dead, total, from: before, to: D.cur, notes };
+  T.log = notes.concat(T.log).slice(0, 12); if (window.RD_FULLLOG) RD_FULLLOG.push(`R${T.round}: ` + notes.join('｜'));
+}
+/** 惡魔的終局：沿用單人的機率（呼叫原始函式，不經過各桌的覆寫） */
+function rdDealerFinale(g) { const hit = E.rnd() * 100 < E.dealerFinaleOdds(g, g.D.cur); const f = hit ? E.dealerFinaleKind(g) : null; if (g.D.cur > g.D.cap) g.busted = true; return f; }
+/** 大家都結算完（知道誰醉倒）之後，決定勝負或進下一回合 */
+function rdTryNext() {
+  const T = RD.T, r = T.res; if (!r) return;
+  const wait = T.pl.filter(p => (p.alive || p.fate === r.round) && p.rep === r.round && p.fate !== r.round);
+  if (wait.length) return;
+  const dead = T.pl.filter(p => !p.alive).length, lose = T.n <= 4 ? T.n : Math.ceil(T.n / 2);
+  if (r.dead && dead >= lose) {   // 同歸於盡：倒下的人以一半的醉意復活，惡魔以 75% 醉意復活並直接進入二階狂暴
+    T.pl.forEach(p => { if (!p.alive) { p.alive = true; p.cur = Math.round(p.cap * 0.5); p.revive = T.round + 1; } });
+    T.D.cur = Math.round(T.D.cap * 0.75); T.rage2From = T.round + 1; T.revives = (T.revives || 0) + 1;
+    rdShout('💫 同歸於盡！倒下的人以一半的醉意復活，惡魔以 75% 醉意復活並進入二階狂暴');
+  } else if (dead >= lose || r.dead) { T.result = r.dead ? 'players' : 'demon'; T.res = null; return; }
+  T.round++; T.res = null; T.rep = {}; T.ghosts = {}; T.use = {}; T.seen = {};
+  rdShieldTick();
+  if (T.miasmaLeft && T.miasma === 'active' && --T.miasmaLeft <= 0) T.miasma = null;
+  if (T.vote && T.vote.round < T.round) { if (T.vote.round === T.round - 1) rdShout('🫖 禁忌茶會：贊成沒有過半，茶會結束'); T.vote = null; }
+  if (T.vote && T.vote.round !== T.round) T.vote = null;
+  const RG = rdRage(T.n, T.round, T.rage2From); T.rage = RG.stage; T.rageMult = RG.mult; T.rageNext = RG.next;
+  const every = RG.every, live = T.pl.map((p, q) => q).filter(q => T.pl[q].alive);
+  T.call = null;
+  if (T.round % every === 0 && live.length) {
+    const top = Math.max(...live.map(q => T.pl[q].aggro)), c = live.filter(q => T.pl[q].aggro === top), tt = T.taunt[T.round], t = tt !== undefined && T.pl[tt] && T.pl[tt].alive ? tt : c[Math.floor(Math.random() * c.length)];
+    T.call = { round: T.round, target: t, hit: Math.round(RAID.HIT[T.n] * RG.mult) };
+  }
+}
+
+
+/* ---------- 連攜技（房主判定） ---------- */
+const rdWho = id => Object.keys(RD.T.use[id] || {}).map(Number);
+function rdShout(text) { const T = RD.T; T.log = [text].concat(T.log).slice(0, 12); T.shout = (T.shout || []).concat({ id: duoId(), text, round: T.round }).slice(-6); }
+/** 有人用牌時馬上檢查：冥界女神、鏡花水月、異議有り（全是生命之水） */
+function rdComboUse(q, m) {
+  const T = RD.T, r = T.round, u = T.use[m.id] = T.use[m.id] || {}; (u[q] = u[q] || []).push({ water: !!m.water, pre: m.pre, res: m.res });
+  if (m.id === 'chalk') { const to = T.pl[m.to] && T.pl[m.to].alive ? m.to : q; T.buff.push(to === q ? { q, from: r + 1, to: r + 2, amt: 3 } : { q: to, from: r + 1, to: r + 1, amt: 2 }); T.taunt[r + 1] = q; rdShout(`🤍 ${T.names[q]} 用了白堊${to === q ? '' : `（給 ${T.names[to]}）`}：下回合獲得嘲諷`); }
+  if (m.id === 'veto') T.vetoPend[q] = r;
+  const bless = Object.values(T.use.demonBlessing || {}).filter(a => a.some(x => x.pre >= 5)).length;
+  if (bless >= 2 && T.cb.goddess !== r) { T.cb.goddess = r; rdShout('👑 金髮紅衣的冥界女神：每一桌出現一杯「Kur Kigal Irkalla」（濃度 30）！'); }
+  if (rdWho('brainFog').length >= 3 && T.cb.mirror !== r) { T.cb.mirror = r; rdShout('🪞 鏡花水月：全員都陷入腦霧，和惡魔拔河！'); }
+  const H = Object.values(T.use.heavenCard || {}).flat();
+  if (rdWho('heavenCard').length >= 3 && H.every(x => x.res === 'spirit')) { if (T.cb.objS !== r) { T.cb.objS = r; rdShout('⚖️ 異議有り！：三杯以上全是生命之水，惡魔這回合必須喝下它們'); } }
+  else if (T.cb.objS === r) T.cb.objS = null;
+}
+/** 回合結算時套用的連攜技；回傳惡魔這回合的醉意上升量 */
+function rdComboResolve(total, adj, notes, live) {
+  const T = RD.T, r = T.round, rep = T.rep, nm = a => a.map(q => T.names[q]).join('、');
+  const fire = Object.values(T.use.inspect || {}).filter(a => a.some(x => x.water)).length;
+  if (fire >= 3) { live.forEach(q => { adj[q] = (adj[q] || 0) - 2; }); notes.push('🚒 炎炎消防隊：全員醉意 −2'); }
+  if (rdWho('pukeKiss').length >= 3) { const b = total; total = Math.round(total * 1.25); notes.push(`💌 地獄恋文：惡魔醉意上升 ${b} → ${total}`); }
+  if (T.lr && T.lr.round === r) { const ok = T.lr.players.filter(q => rep[q] && rep[q].bell); if (ok.length) { total += 5 * ok.length; notes.push(`✊ 左手傷害高，右手高傷害：${nm(ok)} 各讓惡魔醉意 +5`); } }
+  const both = rdWho('bothHands'); T.lr = both.length >= 2 ? { round: r + 1, players: both } : null;
+  if (T.lr) notes.push(`🙌 ${nm(both)} 用了雙手：下回合用牌開始時持有「混亂之鈴」，各讓惡魔醉意 +5`);
+  const H = Object.values(T.use.heavenCard || {}).flat();
+  if (rdWho('heavenCard').length >= 3) {
+    if (H.every(x => x.res === 'water')) {
+      const w = live.reduce((s, q) => s + (rep[q] ? rep[q].water : 0), 0), b = Math.round(w * 1.5);
+      if (b) { total += b; notes.push(`⚖️ 異議有り！（全是水）：惡魔少掉的 ${w} 醉意 ×1.5，反而 +${b}`); } else notes.push('⚖️ 異議有り！（全是水）：惡魔這回合的醉意沒有減少');
+    } else if (H.every(x => x.res === 'spirit')) {
+      const sp = live.reduce((s, q) => s + (rep[q] ? rep[q].spirit : 0), 0);
+      if (sp < 3) { T.noTricks = { from: r + 1, to: r + 3 }; notes.push(`⚖️ 異議有り！：惡魔只喝到 ${sp} 杯生命之水，接下來 3 回合不能發動酒局把戲`); }
+      else notes.push(`⚖️ 異議有り！：惡魔喝下 ${sp} 杯生命之水`);
+    }
+  }
+  if (rdWho('immolate').length >= 5) { live.forEach(q => { const x = rep[q] ? Math.floor(rep[q].rise / 2) : 0; if (x) adj[q] = (adj[q] || 0) - x; }); total += 15; notes.push('🔥 磷之焰：全員醉意上升減半，惡魔醉意 +15'); }
+  if (T.cb.mirror === r) { T.D.cap -= 10; T.handPlus = (T.handPlus || 0) + 1; notes.push(`🪞 鏡花水月：惡魔醉意上限 −10（${T.D.cap}），全員手牌上限 +1`); }
+  if (rdWho('contract').length >= 2 && rdWho('headrush').length >= 1) { T.cb.tour = r + 1; notes.push('🧳 地獄旅行團：下回合因賣身契保留的酒，會變成氣泡水'); }
+  const fl = live.reduce((s, q) => s + (rep[q] ? rep[q].fluid : 0), 0);
+  if (fl >= 4 && T.miasma !== 'ready' && !T.vote) { T.vote = { round: r + 1, yes: [], no: [] }; notes.push(`🫖 禁忌茶會：全隊手上有 ${fl} 張惡魔的體液，下回合投票要不要獻祭`); }
+  return total;
+}
+function rdVoteCheck() {
+  const T = RD.T, v = T.vote, a = T.pl.filter(p => p.alive).length;
+  if (v.yes.length > a / 2) { T.miasma = 'ready'; T.sacrifice = T.round; T.vote = null; rdShout('🫖 禁忌茶會：獻祭成功！大家手上的惡魔的體液都丟掉了，獲得隊伍技能「瘴氣」'); }
+  else if (v.no.length >= a / 2) { T.vote = null; rdShout('🫖 禁忌茶會：贊成沒有過半，茶會結束'); }
+}
+
+/* ---------- 連攜技（每支手機） ---------- */
+function rdOut(m) { if (RD.role === 'host') rdHostMsg(rdMe(), m); else { RD.outbox.push(m); DuoNet.send(m); } }
+function rdExtras() {
+  const R = G.R, rev = E.has(G, 'reversal');
+  let water = 0, spirit = 0;
+  for (const i of R.dealerPicks || []) { const c = E.cupConc(G, i), v = rev ? -c : c; if (v < 0) water -= v; if (R.cups[i].d === 'spirit') spirit++; }
+  return { water, spirit, bell: !!R.coopBell, fluid: G.hand.filter(c => c === 'demonFluid').length };
+}
+/** 下回合開始（大家都結算完）時調整這桌：狂暴、瘴氣、異議有り、地獄旅行團 */
+function rdRoundStart(T) {
+  const R = G.R; let n = R.nTricks || 0;
+  if (n && T.rage >= 2) n = Math.min(4, n + 1);   // 二階狂暴
+  if (T.miasma === 'active' && T.miasmaLeft > 0) n = Math.max(0, n - 1);
+  if (T.noTricks && T.round >= T.noTricks.from && T.round <= T.noTricks.to) n = 0;
+  if (!R.trickDone && !R.offered.length) R.nTricks = n;
+  if (T.cb.tour === G.round && R.kept) { const r = E.rnd(), [, a, b] = SODA.find(([q]) => r < q); Object.assign(R.kept, { name: '氣泡水', conc: E.int(a, b), src: null }); toast('🧳 地獄旅行團：保留的酒變成了氣泡水', '#b8ff00'); }
+}
+function rdComboClient(T) {
+  const R = G.R, r = G.round, did = k => { if (RD.did[k]) return true; RD.did[k] = 1; return false; };
+  for (const x of T.shout || []) if (!did('s' + x.id)) toast(x.text, '#b8ff00');
+  RD.outbox = RD.outbox.filter(m => !(T.seen || {})[m.uid] && m.round === T.round);
+  if (T.sacrifice === r && !did('sac' + r)) { const n = G.hand.length; G.hand = G.hand.filter(c => c !== 'demonFluid'); if (G.hand.length < n) toast('🫖 獻祭了手上的惡魔的體液', '#c084fc'); }
+  if (!R || G.phase === 'over') return;
+  if (T.cb.goddess === r && ['cards', 'select'].includes(G.phase) && !did('g' + r)) {
+    const k = E.keptCup(G), o = E.openCups(G).filter(i => i !== k);
+    if (o.length) { const i = o[Math.floor(Math.random() * o.length)], c = R.cups[i]; c.was = c.was || { d: c.d, known: c.shown }; c.d = 'kur'; c.shown = true; toast(`👑 ${i + 1} 號杯變成了「Kur Kigal Irkalla」（濃度 30）`, '#ffd700'); }
+  }
+  if (T.cb.mirror === r && !did('m' + r)) {
+    if (!R.fog && ['cards', 'select'].includes(G.phase)) { R.fog = true; R.grab = null; if (E.has(G, 'triple')) G.forceTrick = false; if (R.tricks.some(t => t !== 'finalCup')) { R.cancelled = true; R.tricks = R.tricks.filter(t => t === 'finalCup'); R.lock = null; } }
+    if (T.pl[rdMe()].alive) rdTug(T.rage || 0);
+  }
+}
+/** 鏡花水月：和惡魔拔河 5 秒。贏了醉意下降，輸了下回合不能用牌和選杯 */
+function rdTug(rage) {
+  let el = $('raid-tug'); if (!el) { el = document.createElement('div'); el.id = 'raid-tug'; document.body.appendChild(el); }
+  const tug = RD.tug = { n: 0, on: false, demon: Math.round((5 + rage) * 5 + (Math.random() * 6 - 3)) };
+  el.className = ''; el.innerHTML = `<div class="rd-box"><div class="text-5xl">🪞</div><div class="font-black text-xl mt-2">鏡花水月：和惡魔拔河！</div><p class="duo-p mt-1">5 秒內狂點，點得比惡魔多就贏。贏了醉意下降；輸了下回合不能用牌、不能選杯，由惡魔替你抽一杯。</p><div class="font-mono-tech text-4xl mt-3"><span id="rt-n">0</span> : <span id="rt-d">?</span></div><button id="rt-btn" class="${BTN.main} w-full mt-3" style="min-height:96px;font-size:28px" onclick="rdTugTap()">開始</button></div>`;
+}
+function rdTugTap() {
+  const t = RD.tug; if (!t || t.done) return;
+  if (!t.on) { t.on = true; t.at = performance.now(); $('rt-btn').textContent = '猛點！'; setTimeout(rdTugEnd, 5000); return; }
+  t.n++; $('rt-n').textContent = t.n; FX.tap();
+}
+function rdTugEnd() {
+  const t = RD.tug; t.done = true; $('rt-d').textContent = t.demon;
+  const win = t.n > t.demon, cut = Math.min(12, t.n - t.demon);
+  if (win) { RD.selfAdj -= cut; toast(`🪞 拔河贏了（${t.n} : ${t.demon}）：這回合結算醉意 −${cut}`, '#b8ff00'); }
+  else { G.coopBound = G.round + 1; toast(`🪞 拔河輸了（${t.n} : ${t.demon}）：下回合由惡魔替你抽一杯`, '#ff2a85'); }
+  setTimeout(() => { const el = $('raid-tug'); if (el) el.className = 'hidden'; render(); }, 1500);
+}
+function rdVote(yes) { const T = RD.T; if (!T || !T.vote) return; rdOut({ t: 'vote', round: T.round, yes, uid: RD.me + '-v' + T.round }); RD.voted = T.round; FX.tap(); rdBar(); }
+function rdMiasma() { const T = RD.T; if (!T || T.miasma !== 'ready') return; ask('放出瘴氣？', '接下來 5 回合，每一桌的酒局把戲 −1。全隊只有這一次。', '放出', () => rdOut({ t: 'miasma', round: T.round, uid: RD.me + '-mi' + T.round })); }
+
+
+/* ---------- 白堊、否決、護盾 ---------- */
+const rdShield = p => (p.sh || []).reduce((s, x) => s + x.amt, 0);
+/** 結算時：白堊減少醉意上升，再用護盾擋；否決記下這回合的上升量，下回合給護盾 */
+function rdGuard(live, adj, notes) {
+  const T = RD.T, r = T.round;
+  for (const q of live) {
+    const p = T.pl[q], rp = T.rep[q]; let up = (rp.pTo - p.cur) + (adj[q] || 0);
+    const cut = T.buff.filter(b => b.q === q && r >= b.from && r <= b.to).reduce((s, b) => s + b.amt, 0);
+    if (cut) { adj[q] = (adj[q] || 0) - cut; up -= cut; notes.push(`🤍 白堊：${T.names[q]} 醉意 −${cut}`); }   // 可以減到負的，本來就是負的也照減
+    if (up > 0 && rdShield(p)) {
+      let need = up, used = 0;
+      for (const sh of p.sh) { const x = Math.min(sh.amt, need); sh.amt -= x; need -= x; used += x; if (!need) break; }
+      p.sh = p.sh.filter(x => x.amt > 0); adj[q] = (adj[q] || 0) - used; up -= used; notes.push(`🛡️ ${T.names[q]} 的護盾擋下 ${used} 點醉意`);
+    }
+    if (T.vetoPend[q] === r) T.vetoGain[q] = 3 * Math.max(0, up);
+  }
+  T.buff = T.buff.filter(b => b.to >= r);
+}
+/** 新回合：護盾到期、否決給護盾、檢查「堅決反對立場」 */
+function rdShieldTick() {
+  const T = RD.T, add = (p, amt) => { const room = SHIELD_MAX - rdShield(p); if (room > 0 && amt > 0) p.sh.push({ amt: Math.min(room, amt), until: T.round + 2 }); };
+  T.pl.forEach(p => { p.sh = (p.sh || []).filter(x => x.until >= T.round); });
+  const vq = Object.keys(T.vetoGain).map(Number); let got = 0;
+  for (const q of vq) { const p = T.pl[q]; if (!p.alive) continue; const b = rdShield(p); add(p, T.vetoGain[q]); const g = rdShield(p) - b; got += g; rdShout(`✋ ${T.names[q]} 的否決：獲得 ${g} 點護盾（3 回合）`); }
+  if (vq.length >= 2 && got >= 65 && T.round - T.stanceAt >= 5) { T.stanceAt = T.round; T.pl.forEach(p => { if (p.alive) add(p, 20); }); rdShout('🗳️ 堅決反對立場：全員額外獲得 20 點護盾'); }
+  T.vetoGain = {}; T.vetoPend = {};
+}
+/** 八獄跳：結算時惡魔再追加 7 次醉意上升（各 10% 失敗；每成功一次，下一次少第一次的 10%） */
+function rdEight(g) {
+  const R = g.R; if (!R.coopEight || !R.settle || R.settle.dUp <= 0) return 0;
+  if (R.coopEightVal !== undefined) return R.coopEightVal;
+  const first = R.settle.dUp; let hits = 1, sum = 0;   // 第一次已算在結算裡；之後每成功一次，下一次少「第一次的 10%」
+  for (let k = 0; k < 7; k++) if (E.rnd() >= 0.1) { sum += first * (1 - 0.1 * hits); hits++; }
+  return (R.coopEightVal = Math.round(sum));
+}
+function rdChalkPick(i) {
+  const T = RD.T, me = rdMe(); let el = $('raid-tug'); if (!el) { el = document.createElement('div'); el.id = 'raid-tug'; document.body.appendChild(el); }
+  const mates = T.pl.map((p, q) => q).filter(q => q !== me && T.pl[q].alive);
+  el.className = ''; el.innerHTML = `<div class="rd-box"><div class="text-5xl">🤍</div><div class="font-black text-xl mt-2">白堊要給誰？</div><p class="duo-p mt-1">不論給誰，你下回合都會獲得嘲諷。</p>${btn('main', '自己（兩回合 −3）', `rdChalkGo(${i},${me})`)}${mates.map(q => btn('ghost', `${esc(T.names[q])}（一回合 −2）`, `rdChalkGo(${i},${q})`)).join('')}${btn('ghost', '取消', "$('raid-tug').className='hidden'")}</div>`;
+}
+function rdChalkGo(i, to) { $('raid-tug').className = 'hidden'; useNow(i, undefined, { to }); }
+
+/* ---------- 每支手機：跟著團隊狀態走 ---------- */
+function rdTeam(T, local) {
+  if (!RD.role) return;
+  if (!local && RD.T && T.gid === RD.T.gid && T.rev < RD.T.rev) return;
+  if (!local) RD.T = T;
+  const me = rdMe(); if (me < 0) return;
+  if (!G || !G.coop || G.gid !== T.gid) {   // 開局：在自己的手機上開一桌單人PVE
+    G = E.newGame(JSON.parse(JSON.stringify(drinks)).map(d => ({ ...d, name: d.name.trim() })), true);
+    Object.assign(G, { coop: true, gid: T.gid, coopEsc: rdEsc(T.n) }); G.P.cap = G.P.fin = RAID.PCAP[T.n]; rdAddDrinks(G); E.genPool(G); RD.rep = 0; RD.fate = 0; RD.applied = 0; RD.peeked = {};
+    U = freshUI(); duoHide(); FX.clink();
+  }
+  if (G.phase === 'over' && T.pl[me] && T.pl[me].alive && T.pl[me].revive === T.round && !T.res) {   // 同歸於盡後復活
+    G.result = null; G.P.cur = T.pl[me].cur; RD.waitRound = 0; RD.ghostAt = 0; E.startRound(G); G.round = T.round; U = freshUI(); toast('💫 你復活了！醉意回到上限的一半', '#b8ff00');
+  }
+  if (!RD.busyFinish && !fog) Object.assign(G.D, T.D);
+  G.handPlus = T.handPlus || 0;
+  rdComboClient(T);
+  for (const pk of T.peeks || []) if (pk.to === me && pk.round === G.round && !RD.peeked[pk.id]) { RD.peeked[pk.id] = 1; rdPeek(T.names[pk.from]); }
+  if (T.res && T.res.round === G.round && G.phase === 'settle' && RD.applied !== G.round) rdApply(T.res);
+  if (RD.waitRound && T.round >= RD.waitRound && !T.res) { RD.waitRound = 0; rdRoundStart(T); }
+  rdSave(); render(); rdOverlay();
+}
+/** 自己這桌喝完、算出醉意之後，把結果交給房主 */
+function rdReport() {
+  const T = RD.T; if (!T || !G || !G.coop) return;
+  const me = rdMe();
+  if (G.phase === 'settle' && G.R.settle && RD.applied !== G.round && T.round === G.round) {
+    const s = G.R.settle, eight = rdEight(G), m = { t: 'rep', round: G.round, eight, dUp: s.dUp + (G.R.coopFogD || 0) + eight, pTo: s.pTo, cur: G.P.cur, cap: G.P.cap, ...rdExtras() };
+    if (RD.role === 'host') { if (RD.rep !== G.round) { RD.rep = G.round; rdHostMsg(me, m); } } else { RD.rep = G.round; DuoNet.send(m); }
+  }
+  if (RD.fateMsg && T.res && T.res.round === RD.fateMsg.round) { if (RD.role === 'host') rdHostMsg(me, RD.fateMsg); else DuoNet.send(RD.fateMsg); }
+}
+/** 房主算好團隊結算：套用到自己這桌，再走一般的結算流程 */
+function rdApply(res) {
+  const s = G.R.settle, me = rdMe(), add = res.adj[me] || 0;
+  RD.applied = G.round; G.P.cur = Math.max(0, s.pTo + add + RD.selfAdj); RD.selfAdj = 0;
+  G.coopFinale = res.f === 'lament' ? 'lament' : null;
+  const notes = res.notes.slice();
+  RD.busyFinish = true; const realD = G.D; G.D = { cur: Math.min(res.to, RD.T.D.cap), cap: RD.T.D.cap, fin: RD.T.D.fin };   // 惡魔的勝負由房主判定，這裡不會讓這桌判成惡魔醉倒
+  const round = G.round; let out = [];
+  try { out = E.finishSettle(G); } finally { G.D = realD; RD.busyFinish = false; G.coopFinale = null; }
+  if (G.phase !== 'over' && G.R) G.R.notes = notes.concat(G.R.notes);
+  const alive = !(G.phase === 'over' && G.result === 'demon');
+  RD.fateMsg = { t: 'fate', round, alive, cur: G.P.cur, cap: G.P.cap };
+  RD.waitRound = round + 1;
+  if (alive && add) toast(`🎯 惡魔點名攻擊：醉意 +${add}`);
+  rdReport(); U = freshUI(); render(true);
+}
+function rdPeek(from) {
+  if (!G || !G.R || !['cards', 'select'].includes(G.phase)) return;
+  const hide = G.R.cups.map((c, i) => i).filter(i => !G.R.cups[i].shown && E.openCups(G).includes(i));
+  if (!hide.length) return;
+  const i = hide[Math.floor(Math.random() * hide.length)]; G.R.cups[i].shown = true;
+  toast(`👻 ${from} 的亡魂幫你查驗：${i + 1} 號杯是「${E.label(G, G.R.cups[i].d)}」`, '#b8ff00'); render();
+}
+function rdGhost(act, to) {
+  const T = RD.T; if (!T) return; const me = rdMe(), m = { t: 'ghost', round: T.round, act, to };
+  RD.ghostAt = T.round;
+  if (RD.role === 'host') rdHostMsg(me, m); else DuoNet.send(m);
+  FX.card(); toast(act === 'curse' ? `👻 詛咒惡魔：醉意 +${RAID.GHOST}` : `👻 已替 ${T.names[to]} 查驗一杯`, '#b8ff00'); rdBar(); rdOverlay();
+}
+
+/* ---------- 畫面 ---------- */
+function rdBar() {
+  const el = $('raid-bar'); if (!el) return;
+  const T = RD.T, on = !!(RD.role && T && G && G.coop);
+  el.classList.toggle('hidden', !on); if (!on) return;
+  const me = rdMe(), rage = T.rage ? `${['', '😡 狂暴一階', '🔥 狂暴二階'][T.rage]}（點名傷害 ×${T.rageMult}）` : T.rageNext ? `😴 ${T.rageNext - T.round} 回合後狂暴` : '', ev = G.coopEsc || rdEsc(T.n), fx = G.round <= ev.warm ? '🍶 酒勁：熱身（常出現水）' : G.round > ev.hot ? `🔥 酒勁：上頭（烈酒 +${Math.round(Math.min(ev.max, (G.round - ev.hot) * ev.step) * 100)}%）` : '';
+  const call = T.call && T.call.round === T.round ? `🎯 惡魔點名 <b>${esc(T.names[T.call.target])}</b>：這回合結算醉意 +${T.call.hit}` : '';
+  const chip = (p, q) => {
+    const st = !p.alive ? '👻' : T.res ? (p.fate === T.res.round ? '✅' : '⏳') : p.rep === T.round ? '✅' : '🍷';
+    const sh = rdShield(p), tt = T.taunt[T.round] === q;
+    return `<span class="rd-chip ${q === me ? 'me' : ''} ${p.alive ? '' : 'dead'}">${st} ${esc(T.names[q])}${tt ? ' 😤' : ''}<small>${p.cur}/${p.cap}｜仇恨 ${Math.round(p.aggro)}${sh ? `｜🛡️${sh}` : ''}</small></span>`;
+  };
+  el.innerHTML = `<div class="rd-top"><b>🛡️ PVE討伐</b><span>😈 惡魔 ${T.D.cur} / ${T.D.cap}</span>${rage ? `<span class="rd-rage">${rage}</span>` : ''}${fx ? `<span>${fx}</span>` : ''}<button onclick="rdLeave()">離開</button></div>
+    ${call ? `<div class="rd-call">${call}</div>` : ''}${rdEffects(T)}<div class="rd-chips">${T.pl.map(chip).join('')}</div>`;
+}
+function rdEffects(T) {
+  const me = rdMe(), a = [];
+  if (T.vote && T.vote.round === T.round && T.pl[me].alive) a.push(RD.voted === T.round || T.vote.yes.includes(me) || T.vote.no.includes(me) ? `🫖 禁忌茶會投票中：贊成 ${T.vote.yes.length}／反對 ${T.vote.no.length}` : `🫖 禁忌茶會：要獻祭全隊的惡魔的體液、換隊伍技能「瘴氣」嗎？<span class="rd-vote"><button onclick="rdVote(true)">贊成</button><button onclick="rdVote(false)">反對</button></span>`);
+  if (T.miasma === 'ready') a.push(`🌫️ 隊伍技能「瘴氣」可以用了 <span class="rd-vote"><button onclick="rdMiasma()">放出瘴氣</button></span>`);
+  if (T.miasma === 'active') a.push(`🌫️ 瘴氣：各桌把戲 −1（剩 ${T.miasmaLeft} 回合）`);
+  if (T.noTricks && T.round >= T.noTricks.from && T.round <= T.noTricks.to) a.push('⚖️ 異議有り！：惡魔不能發動酒局把戲');
+  if (T.lr && T.lr.round === T.round && T.lr.players.includes(me)) a.push('✊ 用牌開始時手上有「混亂之鈴」，這回合讓惡魔醉意 +5');
+  if (G && G.coopBound === G.round) a.push('🪞 拔河輸了：這回合由惡魔替你抽一杯');
+  if (T.taunt[T.round] === me) a.push('😤 你這回合有「嘲諷」：惡魔點名會改點你');
+  const cut = (T.buff || []).filter(b => b.q === me && T.round >= b.from && T.round <= b.to).reduce((s, b) => s + b.amt, 0); if (cut) a.push(`🤍 白堊：這回合結算醉意上升 −${cut}`);
+  if (rdShield(T.pl[me])) a.push(`🛡️ 護盾 ${rdShield(T.pl[me])}：結算時先擋醉意上升`);
+  return a.length ? `<div class="rd-fx">${a.map(x => `<div>${x}</div>`).join('')}</div>` : '';
+}
+/** 自己做完這回合、等隊友時擋住畫面；醉倒後顯示亡魂的選項；勝負出來時顯示結果 */
+function rdOverlay() {
+  let el = $('raid-over');
+  const T = RD.T, on = !!(RD.role && T && G && G.coop);
+  if (!on) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'raid-over'; document.body.appendChild(el); }
+  const me = rdMe(), p = T.pl[me];
+  let html = '';
+  if (T.result) {
+    const t = { players: ['🏆', '討伐成功！', '惡魔被灌倒了。', '#b8ff00'], demon: ['😈', '討伐失敗', '大家倒在了吧檯上。', '#ff2a85'], tie: ['🤝', '同歸於盡', '惡魔和隊伍同一回合倒下。', '#ffd700'] }[T.result];
+    html = `<div class="rd-box"><div class="text-6xl">${t[0]}</div><div class="font-gothic text-3xl font-black mt-2" style="color:${t[3]}">${t[1]}</div><p class="duo-p mt-2">${t[2]}共 ${T.round} 回合，惡魔 ${T.D.cur} / ${T.D.cap}。</p>${RD.role === 'host' ? btn('main', '再來一場', 'rdAgain()') : '<p class="duo-p mt-3">等房主決定要不要再來一場…</p>'}${btn('ghost', '離開', 'rdLeave()')}</div>`;
+  } else if (!p.alive) {
+    const done = RD.ghostAt === T.round || !!T.res, mates = T.pl.map((x, q) => q).filter(q => q !== me && T.pl[q].alive);
+    html = `<div class="rd-box"><div class="text-5xl">👻</div><div class="font-black text-xl mt-2">你醉倒了，變成亡魂</div><p class="duo-p mt-1">第 ${T.round} 回合｜惡魔 ${T.D.cur} / ${T.D.cap}</p>
+      ${done ? '<p class="duo-p mt-3">這回合已經出過手了，等隊友…</p>' : `<p class="duo-p mt-3">這回合可以做一件事：</p>${btn('main', `詛咒惡魔（醉意 +${RAID.GHOST}）`, "rdGhost('curse')")}
+      ${mates.map(q => btn('ghost', `替 ${esc(T.names[q])} 查驗一杯`, `rdGhost('peek',${q})`)).join('')}`}
+      <div class="rd-chips mt-3">${T.pl.map((x, q) => `<span class="rd-chip ${x.alive ? '' : 'dead'}">${x.alive ? '🍷' : '👻'} ${esc(T.names[q])}<small>${x.cur}/${x.cap}</small></span>`).join('')}</div>${btn('ghost', '離開', 'rdLeave()')}</div>`;
+  } else if (RD.waitRound && T.round < RD.waitRound) {
+    html = `<div class="rd-box"><div class="text-5xl">⏳</div><div class="font-black text-xl mt-2">等隊友結算…</div><p class="duo-p mt-1">大家都喝完、算完之後一起進下一回合。</p>
+      <ul class="notes mt-3 text-left">${(T.log || []).slice(0, 6).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+      <div class="rd-chips mt-3">${T.pl.map((x, q) => `<span class="rd-chip ${x.alive ? '' : 'dead'}">${!x.alive ? '👻' : T.res ? (x.fate === T.res.round ? '✅' : '⏳') : x.rep === T.round ? '✅' : '🍷'} ${esc(T.names[q])}</span>`).join('')}</div></div>`;
+  }
+  el.className = html ? '' : 'hidden'; el.innerHTML = html;
+}
+function rdAgain() {
+  if (RD.role !== 'host' || !RD.T || !RD.T.result) return;
+  const o = RD.T; rdBegin(); RD.T.rev = o.rev + 1; rdHostChanged();
+}
+function rdDraw() {
+  if (!RD.role || $('duo').classList.contains('hidden')) return;
+  const host = RD.role === 'host', B = $('duo-body');
+  const top = `<div class="duo-top"><b>🛡️ PVE討伐</b><span id="duo-conn"></span><button onclick="rdLeave()">離開</button></div>`;
+  const L = host ? { names: RD.players.map(x => x.name), on: RD.players.map(x => rdOn(x.id)) } : RD.lobby;
+  B.innerHTML = top + (RD.full ? `<p class="duo-p text-center py-8">房間 ${esc(RD.code)} ${esc(RD.full)}。</p>`
+    : `<div class="text-center py-3"><div class="duo-p">房號</div><div class="duo-code">${RD.code}</div>${host ? `<button class="${BTN.ghost} w-full mt-3" onclick="rdShare()">傳邀請連結給朋友</button>` : ''}</div>
+      <p class="duo-p">${L ? `已加入 ${L.names.length} 人（${RAID.MIN}～${RAID.MAX} 人）` : '正在找房間…請房主把遊戲畫面開著。'}</p>${L ? `<div class="pt-wait">${L.names.map((n, i) => `<span><i style="background:${L.on[i] ? '#b8ff00' : '#666'}"></i>${esc(n)}${i ? '' : '（房主）'}</span>`).join('')}</div>` : ''}
+      ${host ? btn('main', RD.players.length >= RAID.MIN ? `開始討伐（${RD.players.length} 人）` : `至少要 ${RAID.MIN} 人才能開始`, 'rdBegin()', RD.players.length < RAID.MIN) : L ? '<p class="duo-p text-center mt-3">等房主開始…</p>' : ''}`);
+}
+
+/* ---------- 掛到單人介面上 ---------- */
+(() => {
+  const settle = STAGES.settle, over = STAGES.over, reset = confirmResetGame;
+  STAGES.settle = () => { const h = settle(); return G.coop ? h.replace(/<button[^>]*go\.finish\(\)[\s\S]*?<\/button>/, '<p class="duo-p text-center mt-3">⏳ 等隊友都喝完，一起結算…</p>') : h; };
+  STAGES.over = () => G.coop ? stageHTML('團隊', '你醉倒了', '變成亡魂繼續幫忙。', '') : over();
+  window.confirmResetGame = () => G && G.coop ? rdLeave() : reset();
+  const cus = confirmUseSelectedCard;
+  window.confirmUseSelectedCard = () => { const i = U.sel, id = G && G.hand[i]; if (G && G.coop && id === 'chalk' && !E.cardError(G, id)) { U.sel = null; render(); return rdChalkPick(i); } cus(); };
+  const uc = E.useCard, dk = E.drink, solo = soloStep, fogAdj = adjustIntoxBrainFog;
+  const gp = E.genPool;
+  E.genPool = g => { gp(g); const e = g.coopEsc; if (!e || !g.R.pool || E.has(g, 'heavenHell')) return; const r = g.round, top = g.drinks.filter(d => E.inSeason(g, d.card) && E.level(d) === 2), pw = r <= e.warm ? e.water : 0, ps = r > e.hot ? Math.min(e.max, (r - e.hot) * e.step) : 0; g.R.pool = g.R.pool.map(id => id === 'soda' ? id : pw && E.rnd() < pw ? 'water' : ps && top.length && E.rnd() < ps ? E.pickDrink(top).id : id); };
+  E.drink = (g, id) => id === 'kur' ? { id, name: 'Kur Kigal Irkalla', conc: 30, card: null } : dk(g, id);
+  E.useCard = (g, idx, cup, opt) => {
+    if (!g.coop) return uc(g, idx, cup, opt);
+    if (RD_CARDS.includes(g.hand[idx])) {
+      const id = g.hand[idx]; if (E.cardError(g, id)) return null;
+      g.coins -= E.cardCost(g); g.hand.splice(idx, 1); g.phase = 'select';
+      if (id === 'eightHell') g.R.coopEight = true;
+      const to = id === 'chalk' && opt && opt.to !== undefined ? opt.to : rdMe();
+      rdOut({ t: 'use', round: g.round, id, to, uid: RD.me + '-' + (++RD.uid) });
+      return { eightHell: '這回合惡魔會連續醉 8 次！', chalk: to === rdMe() ? '下回合起兩回合醉意上升 −3，並獲得嘲諷。' : `已給 ${RD.T.names[to]}：下回合醉意上升 −2；你下回合獲得嘲諷。`, veto: '下回合起獲得這回合醉意上升 ×3 的護盾。' }[id];
+    }
+    const id = g.hand[idx], R = g.R, before = R.cups.map(c => c.shown), pre = cup !== undefined && R.cups[cup] ? E.cupConc(g, cup) : null;
+    const r = uc(g, idx, cup, opt); if (r === null || r === undefined) return r;
+    const m = { t: 'use', round: g.round, id, uid: RD.me + '-' + (++RD.uid) };
+    if (id === 'inspect') m.water = R.cups.some((c, i) => c.shown && !before[i] && c.d === 'water');
+    if (id === 'demonBlessing') m.pre = pre;
+    if (id === 'heavenCard') m.res = R.cups[cup].d;
+    rdOut(m); return r;
+  };
+  window.soloStep = () => {
+    if (G.coop && RD.T && RD.T.cb && RD.T.cb.objS === G.round && G.phase === 'draw' && !G.R.fog) { const R = G.R; R.drawMap.forEach((c, k) => { if (R.dealerPicks.length < R.dealerN && R.cups[c].d === 'spirit' && !R.dealerPicks.includes(c)) E.draw(G, k); }); }
+    if (G.coop && G.phase === 'cards' && G.R.coopBell === undefined) G.R.coopBell = G.hand.includes('chaosBell');
+    if (G.coop && G.coopBound === G.round && !RD.bounding) {   // 鏡花水月拔河輸了：不能用牌、由惡魔代抽一杯
+      RD.bounding = true;
+      try {
+        if (G.phase === 'cards') { E.toSelect(G); U.picks = []; }
+        if (G.phase === 'select') { const R = G.R, k = E.keptCup(G), o = E.openCups(G).filter(i => i !== k), pick = k >= 0 ? [k] : []; while (pick.length < R.playerN && o.length) pick.push(o.splice(Math.floor(Math.random() * o.length), 1)[0]); if (E.pickPlayer(G, pick)) toast('🪞 惡魔替你抽了一杯', '#ff2a85'); }
+      } finally { RD.bounding = false; }
+    }
+    solo();
+  };
+  window.adjustIntoxBrainFog = (who, n) => { const b = G.D.cur; fogAdj(who, n); if (G && G.coop && who === 'demon') G.R.coopFogD = (G.R.coopFogD || 0) + (G.D.cur - b); };
+  const r = render; window.render = s => { r(s); if (G && G.coop) { rdBar(); rdOverlay(); } else { const b = $('raid-bar'); if (b) b.classList.add('hidden'); } };
+})();
+rdHash();
   </script>
 </body>
 </html>
